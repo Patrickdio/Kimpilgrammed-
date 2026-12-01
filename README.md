@@ -29,6 +29,12 @@ Enable **Attack Warning Assistant** in the Combat tab to see an estimated countd
 
 This is a visual aid, not an automatic parry. It only sees attacks that send that event. The countdown starts when the client receives the event, so network delay can make impact happen sooner than shown. Horizontal distance is approximate: the event does not carry the hitbox's vertical rules or all server-side modifiers. The assistant does not guarantee a hit or safety.
 
+## Aimed skill request (experimental)
+
+In Combat, choose **Aimed Skill Slot** to match an existing slot shown by the game's skill UI, then press **Use Aimed Skill on Nearest Mob**. This sends one `SkillKey` request with the selected slot and the position of the nearest live, non-friendly tagged mob within 150 studs. It has a half-second local request cooldown, excludes players, and refuses to send while bow charging. It does not automatically cast, equip or grant anything. The reference shows this request pattern in the game's skill prompt, but the server's slot mapping, ownership checks, cooldowns and effects are not available in the export. A different or unsuitable equipped skill may activate; choose the slot carefully. Some skills do not aim at an enemy, and line of sight is not checked. A sent request is not confirmation of a cast or damage; this has not been tested in-game.
+
+See [the remote and skill audit](docs/remote-audit.md) for all 80 snapshot remote names, examples of observed calls, the 20 skill entries, and the limits of that evidence.
+
 ## Fall collision experiment
 
 **Enable Fall Collision Experiment** is off by default. While it is enabled, jump or fall above a hostile tagged mob and press **Fall Collision Burst** once. The button requires a living character in the Freefall state and a live, non-friendly tagged mob whose primary part is 3–30 studs below and within four horizontal studs of your root. It sets your root's vertical assembly velocity to -175 studs/second once, keeps the current horizontal velocity, and applies a five-second local cooldown. It does not steer, teleport, continuously apply force, send a damage remote, or modify the enemy. Turning the toggle off prevents new bursts but cannot undo momentum already applied.

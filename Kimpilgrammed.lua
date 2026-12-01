@@ -2108,6 +2108,67 @@ do
     })
 end
 
+-- MANUAL AIMED SKILL REQUEST
+-- This mirrors the skill prompt's SkillKey(position, slot) request. It does
+-- not equip skills or establish that the server will accept the request.
+do
+    MainTab:CreateSection("Aimed Skill (Experimental)")
+    local slot = 1
+    local nextRequest = 0
+    local status = MainTab:CreateLabel("Aimed skill: choose your in-game slot")
+    MainTab:CreateDropdown({
+        Name = "Aimed Skill Slot",
+        Options = {"1", "2", "3", "4", "5", "6"},
+        CurrentOption = {"1"},
+        Callback = function(options)
+            local value = options and tonumber(options[1])
+            if value and value % 1 == 0 and value >= 1 and value <= 6 then
+                slot = value
+                status:Set("Aimed skill: slot " .. slot .. " selected")
+            end
+        end,
+    })
+    MainTab:CreateButton({
+        Name = "Use Aimed Skill on Nearest Mob",
+        Callback = function()
+            local function report(text) status:Set("Aimed skill: " .. text) end
+            local now = os.clock()
+            if now < nextRequest then report("local cooldown") return end
+            local character = LP.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+                report("character unavailable") return
+            end
+            -- The original control uses a different payload during BowCharge.
+            if character:GetAttribute("BowCharge") then report("unavailable while bow charging") return end
+            local remote = GetRemote("SkillKey")
+            if not remote or not remote:IsA("RemoteEvent") then report("SkillKey remote unavailable") return end
+            local ok, mobs = pcall(function() return game:GetService("CollectionService"):GetTagged("Mob") end)
+            if not ok or type(mobs) ~= "table" then report("mob list unavailable") return end
+            local target, bestDistance
+            for _, mob in ipairs(mobs) do
+                if mob:IsA("Model") and mob:IsDescendantOf(Workspace)
+                    and not mob:GetAttribute("Friendly") and not Players:GetPlayerFromCharacter(mob) then
+                    local targetHumanoid = mob:FindFirstChildOfClass("Humanoid")
+                    local targetRoot = mob.PrimaryPart
+                    if targetHumanoid and targetHumanoid.Health > 0 and targetRoot and targetRoot:IsA("BasePart") then
+                        local distance = (targetRoot.Position - root.Position).Magnitude
+                        if distance <= 150 and (not bestDistance or distance < bestDistance) then
+                            target, bestDistance = mob, distance
+                        end
+                    end
+                end
+            end
+            if not target then report("no eligible mob within 150 studs") return end
+            nextRequest = now + 0.5
+            local sent = pcall(function() remote:FireServer(target.PrimaryPart.Position, slot) end)
+            if sent then report("slot " .. slot .. " request sent toward " .. target.Name .. " (unconfirmed)")
+            else report("request failed") end
+        end,
+    })
+end
+
 -- ROLL REMOTE LOOP
 -- These are the two payloads observed in the supplied ControlScript. Dive is
 -- normally used in the air; server validation and i-frame coverage are unknown.

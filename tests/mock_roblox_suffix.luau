@@ -325,6 +325,53 @@ burst()
 assert(fallLabel.text == "Fall collision: local cooldown" and fxRoot.AssemblyLinearVelocity.Y == -10)
 toggleFall(false)
 
+-- One manual skill request uses the selected slot and nearest eligible mob.
+local skillButton = controls["Use Aimed Skill on Nearest Mob"].config.Callback
+local skillStatus = labels["Aimed skill: choose your in-game slot"]
+local chooseSlot = controls["Aimed Skill Slot"].config.Callback
+fxRoot.Position = vector(0, 0, 0)
+earlierMob.PrimaryPart.Position = vector(5, 0, 0)
+laterMob.PrimaryPart.Position = vector(20, 0, 0)
+friendlyMob.PrimaryPart.Position = vector(1, 0, 0)
+collectionService.mobs = {laterMob, friendlyMob, deadMob, earlierMob}
+chooseSlot({"4"})
+skillButton()
+assert(skillStatus.text == "Aimed skill: SkillKey remote unavailable")
+local skillRemote = remotes:Add(node("SkillKey", "RemoteEvent"))
+local skillCalls = {}
+function skillRemote:FireServer(...) table.insert(skillCalls, table.pack(...)) end
+skillRemote.ClassName = "RemoteFunction"
+skillButton()
+assert(skillStatus.text == "Aimed skill: SkillKey remote unavailable" and #skillCalls == 0)
+skillRemote.ClassName = "RemoteEvent"
+ownHumanoid.Health = 0
+skillButton()
+assert(skillStatus.text == "Aimed skill: character unavailable" and #skillCalls == 0)
+ownHumanoid.Health = 100
+fxCharacter:SetAttribute("BowCharge", true)
+skillButton()
+assert(skillStatus.text == "Aimed skill: unavailable while bow charging" and #skillCalls == 0)
+fxCharacter:SetAttribute("BowCharge", false)
+collectionService.GetTagged = function() error("unavailable") end
+skillButton()
+assert(skillStatus.text == "Aimed skill: mob list unavailable" and #skillCalls == 0)
+collectionService.GetTagged = getTagged
+collectionService.mobs = {friendlyMob, deadMob}
+skillButton()
+assert(skillStatus.text == "Aimed skill: no eligible mob within 150 studs" and #skillCalls == 0)
+earlierMob.PrimaryPart.Position = vector(151, 0, 0)
+collectionService.mobs = {earlierMob}
+skillButton()
+assert(skillStatus.text == "Aimed skill: no eligible mob within 150 studs" and #skillCalls == 0)
+earlierMob.PrimaryPart.Position = vector(5, 0, 0)
+collectionService.mobs = {laterMob, friendlyMob, deadMob, earlierMob}
+chooseSlot({"99"}) -- invalid input must leave the prior choice intact
+skillButton()
+assert(#skillCalls == 1 and skillCalls[1].n == 2 and skillCalls[1][1].X == 5 and skillCalls[1][2] == 4)
+assert(skillStatus.text == "Aimed skill: slot 4 request sent toward Earlier (unconfirmed)")
+skillButton()
+assert(#skillCalls == 1 and skillStatus.text == "Aimed skill: local cooldown")
+
 local statuses = player:Add(node("Statuses", "Folder"))
 AutoShootEnabled = true
 StartCooldownRemover()
