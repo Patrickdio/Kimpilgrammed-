@@ -209,6 +209,74 @@ assert(#createdInstances == countFX + 2, "preview should work even while disable
 StopSandevistan()
 for _, callback in ipairs(task.delayed) do callback() end
 
+-- Experimental Morline uses the first eligible tagged mob on the swept path.
+local toggleMorline = controls["Sandevistan Morline (Experimental)"].config.Callback
+local ownHumanoid = fxCharacter:Add(node("Humanoid", "Humanoid"))
+ownHumanoid.Health = 100
+local skills = player:Add(node("CharacterSkills", "Folder"))
+local skill = skills:Add(node("Morline", "BoolValue"))
+local mobsFolder = workspace:Add(node("Mobs", "Folder"))
+local function makeMob(name, position, health, friendly)
+    local mob = mobsFolder:Add(node(name, "Model"))
+    local mobRoot = mob:Add(node("Root", "Part"))
+    mobRoot.Position = position
+    mob.PrimaryPart = mobRoot
+    local humanoid = mob:Add(node("Humanoid", "Humanoid"))
+    humanoid.Health = health
+    mob:SetAttribute("Friendly", friendly)
+    return mob, humanoid
+end
+local laterMob = makeMob("Later", vector(8, 0, 0), 100, false)
+local earlierMob, earlierHumanoid = makeMob("Earlier", vector(3, 0, 1), 100, false)
+local friendlyMob = makeMob("Friendly", vector(1, 0, 0), 100, true)
+local deadMob = makeMob("Dead", vector(2, 0, 0), 0, false)
+local farMob = makeMob("Far", vector(4, 0, 8), 100, false)
+collectionService.mobs = {laterMob, friendlyMob, farMob, deadMob, earlierMob}
+local target, point, targetName = FindMorlineTarget(vector(0, 0, 0), vector(10, 0, 0))
+assert(target == earlierHumanoid and targetName == "Earlier" and point.X == 3)
+assert(FindMorlineTarget(vector(0, 0, 0), vector(0, 0, 0)) == nil)
+toggleMorline(true)
+assert(SandevistanMorlineLabel.text == "Morline dash: enable Sandevistan Local FX first")
+local beforeMorline = #rollCalls
+TrySandevistanMorline(fxCharacter, vector(0, 0, 0), vector(10, 0, 0))
+assert(#rollCalls == beforeMorline, "disabled FX must not send a request")
+toggleSandevistan(true)
+fxRoot.Position = vector(0, 0, 0)
+runService.Heartbeat:Fire(0.016)
+fxRoot.Position = vector(10, 0, 0)
+runService.Heartbeat:Fire(0.016)
+assert(#rollCalls == beforeMorline + 1, "detected dash should send one request")
+local request = rollCalls[#rollCalls][1]
+assert(request.Morline == true and request.Got == earlierHumanoid)
+assert(request.Origin.X == 0 and request.End.X == 10 and request.GotPos.X == 3)
+assert(request.Dist == 10 and request.Look.X == 1 and request.Look.Z == 0)
+assert(string.find(SandevistanMorlineLabel.text, "hit unconfirmed", 1, true))
+TrySandevistanMorline(fxCharacter, vector(0, 0, 0), vector(10, 0, 0))
+assert(#rollCalls == beforeMorline + 1 and SandevistanMorlineLabel.text == "Morline dash: local cooldown")
+toggleSandevistan(false)
+toggleSandevistan(true)
+TrySandevistanMorline(fxCharacter, vector(0, 0, 0), vector(10, 0, 0))
+assert(#rollCalls == beforeMorline + 1, "re-enabling must not reset cooldown")
+SandevistanMorlineNextAttempt = 0
+skill.Name = "MissingMorline"
+TrySandevistanMorline(fxCharacter, vector(0, 0, 0), vector(10, 0, 0))
+assert(#rollCalls == beforeMorline + 1 and SandevistanMorlineLabel.text == "Morline dash: skill missing")
+skill.Name = "Morline"
+roll.Name = "MissingRoll"
+TrySandevistanMorline(fxCharacter, vector(0, 0, 0), vector(10, 0, 0))
+assert(#rollCalls == beforeMorline + 1 and SandevistanMorlineLabel.text == "Morline dash: Roll remote unavailable")
+roll.Name = "Roll"
+collectionService.mobs = {friendlyMob, deadMob, farMob}
+TrySandevistanMorline(fxCharacter, vector(0, 0, 0), vector(10, 0, 0))
+assert(#rollCalls == beforeMorline + 1 and SandevistanMorlineLabel.text == "Morline dash: no eligible mob on path")
+local getTagged = collectionService.GetTagged
+function collectionService:GetTagged() error("unavailable") end
+TrySandevistanMorline(fxCharacter, vector(0, 0, 0), vector(10, 0, 0))
+assert(#rollCalls == beforeMorline + 1 and SandevistanMorlineLabel.text == "Morline dash: mob list unavailable")
+collectionService.GetTagged = getTagged
+toggleMorline(false)
+toggleSandevistan(false)
+
 local statuses = player:Add(node("Statuses", "Folder"))
 AutoShootEnabled = true
 StartCooldownRemover()

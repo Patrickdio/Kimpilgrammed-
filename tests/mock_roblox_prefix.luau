@@ -5,9 +5,17 @@ local function typeof(value)
     if type(value) == "table" and value.__type then return value.__type end
     return nativeTypeof(value)
 end
+local vectorMeta = {}
 local function vector(x, y, z)
     local value = {__type = "Vector3", X = x, Y = y, Z = z, Magnitude = math.sqrt(x*x + y*y + z*z)}
-    return setmetatable(value, {__sub = function(a, b) return vector(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end})
+    return setmetatable(value, vectorMeta)
+end
+vectorMeta.__sub = function(a, b) return vector(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+vectorMeta.__add = function(a, b) return vector(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
+vectorMeta.__mul = function(a, n) return vector(a.X * n, a.Y * n, a.Z * n) end
+vectorMeta.__index = function(v, key)
+    if key == "Dot" then return function(a, b) return a.X*b.X + a.Y*b.Y + a.Z*b.Z end end
+    if key == "Unit" then return vector(v.X / v.Magnitude, v.Y / v.Magnitude, v.Z / v.Magnitude) end
 end
 local function event()
     local result = {listeners = {}}
@@ -34,6 +42,12 @@ local function node(name, className)
         return child
     end
     function self:GetChildren() return self.children end
+    function self:FindFirstChildOfClass(class)
+        for _, child in ipairs(self.children) do
+            if child:IsA(class) then return child end
+        end
+        return nil
+    end
     function self:FindFirstChild(name)
         for _, child in ipairs(self.children) do
             if child.Name == name then return child end
@@ -62,7 +76,11 @@ local function node(name, className)
         end
         return false
     end
-    function self:GetAttribute() return nil end
+    function self:GetAttribute(name) return self.attributes and self.attributes[name] end
+    function self:SetAttribute(name, value)
+        self.attributes = self.attributes or {}
+        self.attributes[name] = value
+    end
     function self:Clone()
         local clone = node(self.Name, self.ClassName)
         table.insert(clonedParts, clone)
@@ -78,18 +96,27 @@ local players = node("Players", "Players")
 local player = node("Tester", "Player")
 players.LocalPlayer = player
 function players:GetPlayers() return {player} end
+function players:GetPlayerFromCharacter(character)
+    if player.Character == character then return player end
+    return nil
+end
 local npcs = workspace:Add(node("NPCs", "Folder"))
 local merchant = npcs:Add(node("Merchant", "Model"))
 local part = merchant:Add(node("HumanoidRootPart", "Part"))
 local prompt = part:Add(node("DialogClick", "ProximityPrompt"))
 local runService = {Heartbeat = event()}
+local collectionService = {mobs = {}}
+function collectionService:GetTagged(tag)
+    if tag == "Mob" then return self.mobs end
+    return {}
+end
 local lighting = node("Lighting", "Lighting")
 local tweens = {}
 function tweens:Create(object, info, properties)
     return {Play = function() object.tweened = true end}
 end
 workspace.CurrentCamera = node("Camera", "Camera")
-local services = {Players = players, Workspace = workspace, ReplicatedStorage = storage, RunService = runService, Lighting = lighting, TweenService = tweens}
+local services = {Players = players, Workspace = workspace, ReplicatedStorage = storage, RunService = runService, Lighting = lighting, TweenService = tweens, CollectionService = collectionService}
 local game = {}
 function game:GetService(name) return services[name] end
 function game:HttpGet() return "" end

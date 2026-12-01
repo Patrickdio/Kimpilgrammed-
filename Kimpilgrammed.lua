@@ -1752,9 +1752,9 @@ MainTab:CreateButton({
     end,
 })
 
--- SANDEVISTAN-INSPIRED LOCAL VISUALS
--- This helper never moves the character or fires a remote. The game performs
--- the actual Storm Boots roll; this only reacts to short, fast displacements.
+-- SANDEVISTAN-INSPIRED HELPER
+-- The normal Storm Boots roll performs movement. The optional experimental
+-- Morline mode sends a separate Roll request; the server decides the result.
 MainTab:CreateSection("Sandevistan (Local Visuals)")
 local SandevistanLabel = MainTab:CreateLabel("Sandevistan: disabled")
 local SandevistanEnabled = false
@@ -1764,6 +1764,17 @@ local SandevistanLastPosition = nil
 local SandevistanLastEffect = nil
 local SandevistanVisuals = {}
 local SandevistanStatus = nil
+local SandevistanMorlineEnabled = false
+local SandevistanMorlineNextAttempt = 0
+local SandevistanMorlineLabel = MainTab:CreateLabel("Morline dash: disabled")
+local SandevistanMorlineStatus = nil
+
+local function SetMorlineStatus(text)
+    if SandevistanMorlineStatus ~= text then
+        SandevistanMorlineStatus = text
+        SandevistanMorlineLabel:Set(text)
+    end
+end
 
 local function SetSandevistanStatus(text)
     if SandevistanStatus ~= text then
@@ -1851,6 +1862,85 @@ local function LooksLikeStormDash(distance, deltaTime)
         and distance >= 4 and distance <= 23 and distance / deltaTime >= 60
 end
 
+-- Morline's supplied client script searches tagged mobs with a six-stud radius
+-- and passes a Humanoid as Got. This approximates that search along the dash.
+local function FindMorlineTarget(origin, destination)
+    local delta = destination - origin
+    local lengthSquared = delta:Dot(delta)
+    if lengthSquared <= 0 then return nil end
+    local ok, mobs = pcall(function() return game:GetService("CollectionService"):GetTagged("Mob") end)
+    if not ok or type(mobs) ~= "table" then return nil, nil, nil, "mob list unavailable" end
+    local bestHumanoid, bestPoint, bestProgress, bestName
+    for _, mob in ipairs(mobs) do
+        if mob:IsA("Model") and mob:IsDescendantOf(Workspace)
+            and not mob:GetAttribute("Friendly") and not Players:GetPlayerFromCharacter(mob) then
+            local humanoid = mob:FindFirstChildOfClass("Humanoid")
+            local root = mob.PrimaryPart
+            if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+                local offset = root.Position - origin
+                local progress = math.clamp(offset:Dot(delta) / lengthSquared, 0, 1)
+                local point = origin + delta * progress
+                if (root.Position - point).Magnitude < 6 and (not bestProgress or progress < bestProgress) then
+                    bestHumanoid, bestPoint, bestProgress, bestName = humanoid, point, progress, mob.Name
+                end
+            end
+        end
+    end
+    return bestHumanoid, bestPoint, bestName
+end
+
+local function TrySandevistanMorline(character, origin, destination)
+    if not SandevistanMorlineEnabled or not SandevistanEnabled then return end
+    if character ~= LP.Character or not HasEquippedStormBoots() then return end
+    local skills = LP:FindFirstChild("CharacterSkills")
+    if not skills or not skills:FindFirstChild("Morline") then
+        SetMorlineStatus("Morline dash: skill missing")
+        return
+    end
+    local ownHumanoid = character:FindFirstChildOfClass("Humanoid")
+    if not ownHumanoid or ownHumanoid.Health <= 0 or character:FindFirstChild("Cooldown") or ownHumanoid:FindFirstChild("HitCooldown") then
+        SetMorlineStatus("Morline dash: character unavailable or interrupted")
+        return
+    end
+    local now = os.clock()
+    if now < SandevistanMorlineNextAttempt then
+        SetMorlineStatus("Morline dash: local cooldown")
+        return
+    end
+    local remote = GetRemote("Roll")
+    if not remote then
+        SetMorlineStatus("Morline dash: Roll remote unavailable")
+        return
+    end
+    local humanoid, point, name, reason = FindMorlineTarget(origin, destination)
+    if not humanoid then
+        SetMorlineStatus("Morline dash: " .. (reason or "no eligible mob on path"))
+        return
+    end
+    local displacement = destination - origin
+    local distance = displacement.Magnitude
+    if distance <= 0 then return end
+    -- The original client checks a three-second Morline cooldown. Never create
+    -- concurrent requests or reset this guard when either UI toggle changes.
+    SandevistanMorlineNextAttempt = now + 3
+    local sent = pcall(function()
+        remote:FireServer({
+            Morline = true,
+            Got = humanoid,
+            GotPos = point,
+            Origin = origin,
+            End = destination,
+            Dist = math.floor(distance),
+            Look = displacement.Unit,
+        })
+    end)
+    if sent then
+        SetMorlineStatus("Morline dash: request sent for " .. name .. " (hit unconfirmed)")
+    else
+        SetMorlineStatus("Morline dash: request failed")
+    end
+end
+
 local function StopSandevistan()
     Disconnect(SandevistanConnection)
     SandevistanConnection = nil
@@ -1869,8 +1959,10 @@ MainTab:CreateToggle({
         StopSandevistan()
         if not SandevistanEnabled then
             SetSandevistanStatus("Sandevistan: disabled")
+            if SandevistanMorlineEnabled then SetMorlineStatus("Morline dash: enable Sandevistan Local FX first") end
             return
         end
+        if SandevistanMorlineEnabled then SetMorlineStatus("Morline dash: awaiting detected dash") end
         SetSandevistanStatus("Sandevistan: checking equipment")
         SandevistanConnection = game:GetService("RunService").Heartbeat:Connect(function(deltaTime)
             local character = LP.Character
@@ -1895,10 +1987,33 @@ MainTab:CreateToggle({
                     SandevistanLastEffect = now
                     local ok, err = pcall(PlaySandevistanVisuals, character, displacement)
                     if not ok then warn("Sandevistan visuals failed:", err) end
+                    if SandevistanMorlineEnabled then
+                        local attempted, attemptError = pcall(TrySandevistanMorline, character, SandevistanLastPosition, position)
+                        if not attempted then
+                            SetMorlineStatus("Morline dash: detection failed")
+                            warn("Morline dash failed:", attemptError)
+                        end
+                    end
                 end
             end
             SandevistanRoot, SandevistanLastPosition = root, position
         end)
+    end,
+})
+
+MainTab:CreateToggle({
+    Name = "Sandevistan Morline (Experimental)",
+    CurrentValue = false,
+    Flag = "SandevistanMorlineExperimental",
+    Callback = function(value)
+        SandevistanMorlineEnabled = value == true
+        if not SandevistanMorlineEnabled then
+            SetMorlineStatus("Morline dash: disabled")
+        elseif not SandevistanEnabled then
+            SetMorlineStatus("Morline dash: enable Sandevistan Local FX first")
+        else
+            SetMorlineStatus("Morline dash: awaiting detected dash")
+        end
     end,
 })
 
