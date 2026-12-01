@@ -15,9 +15,11 @@ The catalogue is informational. Gameplay controls use live objects instead of sn
 
 ## Auto Parry timing
 
-Auto Parry repeatedly sends block and release commands; it does not detect an incoming attack. **Parry Hold** controls the time between press and release (0.01–1 second), and **Parry Gap** controls the delay before the next press (0.03–1 second). The original defaults are 0.01 and 0.05 seconds. Changes take effect on the next wait, and disabling the toggle sends a release. The latency label is an estimate from `Player:GetNetworkPing()` when available; it is informational and does not automatically correct timing.
+Auto Parry repeatedly sends block and release commands; it does not detect an incoming attack. **Parry Hold** is the base time between press and release (0.01–1 second), and **Parry Gap** is the delay before the next press (0.03–1 second). The defaults are 0.01 and 0.05 seconds. Changes apply to subsequent waits, and disabling Auto Parry sends a release.
 
-Latency, server-side timing and non-parryable attacks mean this cannot guarantee a parry. Pulse timings should be tested and adjusted in game; reducing them does not necessarily improve results, and scheduler/frame timing limits their precision.
+**Auto Parry Ping Adjustment** is on by default. Once per second it samples `Player:GetNetworkPing()` and smooths the estimate (75% previous sample, 25% new sample). As an experimental heuristic, the next hold is the base hold plus 25% of the smoothed ping, with the extra capped at 0.12 seconds and the total capped at 1 second. The gap is unchanged. If the ping is unavailable or invalid, it immediately falls back to the base timings. Disable the adjustment toggle to use the base timings regardless of ping; the timing label shows the next applied hold.
+
+This heuristic is not a proven ping compensation strategy: longer holds can reduce how often new parry attempts occur. Ping alone cannot synchronize a pulse to an attack, and latency, server-side timing and non-parryable attacks mean this cannot guarantee or necessarily improve a parry. Test and tune in game; scheduler/frame timing also limits precision.
 
 ## Updating the snapshot
 

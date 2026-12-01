@@ -1285,6 +1285,8 @@ local AutoParryEnabled = false
 local AutoParryGeneration = 0
 local AutoParryHold = 0.01
 local AutoParryGap = 0.05
+local AutoParryPingAdjustment = true
+local AutoParryPing = nil
 local SelectedArmorStat = nil
 local ArmorStatDropdown = nil
 local ArmorStatLiveLabel = nil
@@ -1825,8 +1827,29 @@ MainTab:CreateSection("Auto Parry")
 local ParryTimingLabel = MainTab:CreateLabel("Hold: 0.01s | Gap: 0.05s")
 local ParryPingLabel = MainTab:CreateLabel("Network latency: unavailable")
 
+-- Heuristic only: this changes pulse duration, not the timing of an attack.
+local function GetParryHold()
+    if not AutoParryPingAdjustment or not AutoParryPing then return AutoParryHold end
+    local extra = math.min(AutoParryPing * 0.25, 0.12)
+    return math.min(1, AutoParryHold + extra)
+end
+
 local function UpdateParryTimingLabel()
-    ParryTimingLabel:Set("Hold: " .. tostring(AutoParryHold) .. "s | Gap: " .. tostring(AutoParryGap) .. "s")
+    local hold = string.format("%.3f", GetParryHold())
+    ParryTimingLabel:Set("Next hold: " .. hold .. "s | Gap: " .. tostring(AutoParryGap) .. "s")
+end
+
+local function UpdateParryPing(ok, latency)
+    if ok and type(latency) == "number" and latency >= 0 and latency <= 10 then
+        -- Smooth samples to avoid large jumps between successive pulses.
+        AutoParryPing = AutoParryPing and (AutoParryPing * 0.75 + latency * 0.25) or latency
+        ParryPingLabel:Set("Smoothed network latency: " .. tostring(math.floor(AutoParryPing * 1000 + 0.5)) .. "ms")
+    else
+        -- Do not keep adapting to stale measurements.
+        AutoParryPing = nil
+        ParryPingLabel:Set("Network latency unavailable; using base timing")
+    end
+    UpdateParryTimingLabel()
 end
 
 local function SetParryTiming(text, minimum, maximum, setter)
@@ -1857,14 +1880,21 @@ MainTab:CreateInput({
     end,
 })
 
+MainTab:CreateToggle({
+    Name = "Auto Parry Ping Adjustment",
+    CurrentValue = true,
+    Flag = "AutoParryPingAdjustment",
+    Callback = function(value)
+        AutoParryPingAdjustment = value == true
+        UpdateParryTimingLabel()
+    end,
+})
+
 task.spawn(function()
-    while task.wait(1) do
+    while true do
         local ok, latency = pcall(function() return LP:GetNetworkPing() end)
-        if ok and type(latency) == "number" and latency >= 0 and latency < math.huge then
-            ParryPingLabel:Set("Network latency estimate: " .. tostring(math.floor(latency * 1000 + 0.5)) .. "ms")
-        else
-            ParryPingLabel:Set("Network latency: unavailable")
-        end
+        UpdateParryPing(ok, latency)
+        task.wait(1)
     end
 end)
 
@@ -1886,11 +1916,11 @@ MainTab:CreateToggle({
             if not GetRemote("Block") then
                 Rayfield:Notify({Title = "Auto Parry", Content = "Block remote unavailable; waiting for it.", Duration = 3})
             end
-            Rayfield:Notify({Title = "Auto Parry ON", Content = "Pulsing block; adjust hold and gap as needed. Parry is not guaranteed.", Duration = 4})
+            Rayfield:Notify({Title = "Auto Parry ON", Content = "Pulsing block with optional ping adjustment. Parry is not guaranteed.", Duration = 4})
             task.spawn(function()
                 while AutoParryEnabled and generation == AutoParryGeneration do
                     if SendBlock(true) then
-                        task.wait(AutoParryHold)
+                        task.wait(GetParryHold())
                         -- A stale loop must not release a newer loop's block.
                         if not AutoParryEnabled or generation ~= AutoParryGeneration then return end
                         SendBlock(false)

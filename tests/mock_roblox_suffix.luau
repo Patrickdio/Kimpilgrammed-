@@ -57,6 +57,28 @@ local missing = task.threads[#task.threads]
 assert(task.step(missing) == 0.5, "missing remote must back off")
 toggleParry(false)
 
+-- Ping adjustment is smoothed, bounded, can be disabled, and falls back to base.
+local function near(a, b) return math.abs(a - b) < 0.000001 end
+block.Name = "Block"
+UpdateParryPing(true, 0.2)
+assert(near(GetParryHold(), 0.25), "200ms ping should add 50ms to the base")
+toggleParry(true)
+local adaptive = task.threads[#task.threads]
+assert(near(task.step(adaptive), 0.25), "the pulse must use the adapted hold")
+toggleParry(false)
+UpdateParryPing(true, 0.4)
+assert(near(AutoParryPing, 0.25), "sample must be smoothed")
+assert(near(GetParryHold(), 0.2625))
+controls["Auto Parry Ping Adjustment"].config.Callback(false)
+assert(near(GetParryHold(), 0.2))
+controls["Auto Parry Ping Adjustment"].config.Callback(true)
+UpdateParryPing(false, nil)
+assert(AutoParryPing == nil and near(GetParryHold(), 0.2), "failed sample must fall back")
+UpdateParryPing(true, 4)
+assert(near(GetParryHold(), 0.32), "ping adjustment must be capped")
+UpdateParryPing(true, 0/0)
+assert(AutoParryPing == nil and near(GetParryHold(), 0.2), "invalid ping must fall back")
+
 local statuses = player:Add(node("Statuses", "Folder"))
 AutoShootEnabled = true
 StartCooldownRemover()
