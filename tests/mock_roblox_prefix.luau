@@ -1,5 +1,6 @@
 -- Test-only minimal Roblox and Rayfield doubles; background tasks are not run.
 local controls = {}
+local labels = {}
 local nativeTypeof = typeof
 local function typeof(value)
     if type(value) == "table" and value.__type then return value.__type end
@@ -129,7 +130,7 @@ end}
 local Color3 = {fromRGB = function(r, g, b) return {r, g, b} end, new = function(r, g, b) return {r, g, b} end}
 local Vector3 = {new = vector}
 local TweenInfo = {new = function(duration) return {duration = duration} end}
-local Enum = {Material = {Neon = "Neon"}}
+local Enum = {Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}}
 local task = {threads = {}, delayed = {}}
 function task.delay(seconds, fn) table.insert(task.delayed, fn) end
 function task.spawn(fn)
@@ -152,6 +153,7 @@ function RayfieldMock:CreateWindow()
         function tab:CreateSection() end
         function tab:CreateLabel(text)
             local label = {text = text}
+            labels[text] = label
             function label:Set(value) self.text = value end
             return label
         end

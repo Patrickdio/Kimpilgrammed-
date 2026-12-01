@@ -285,6 +285,46 @@ assert(#rollCalls == beforeMorline + 2 and rollCalls[#rollCalls][1].Got == widen
 toggleMorline(false)
 toggleSandevistan(false)
 
+-- Fall collision is manual, gated, and changes only the player's velocity.
+local toggleFall = controls["Enable Fall Collision Experiment"].config.Callback
+local burst = controls["Fall Collision Burst"].config.Callback
+local fallLabel = labels["Fall collision: disabled"]
+fxRoot.Position = vector(0, 20, 0)
+fxRoot.AssemblyLinearVelocity = vector(2, -10, 3)
+local state = Enum.HumanoidStateType.Running
+function ownHumanoid:GetState() return state end
+player.Character = fxCharacter
+earlierMob.PrimaryPart.Position = vector(0, 0, 0)
+collectionService.mobs = {earlierMob}
+burst()
+assert(fallLabel.text == "Fall collision: enable experiment first" and fxRoot.AssemblyLinearVelocity.Y == -10)
+toggleFall(true)
+burst()
+assert(fallLabel.text == "Fall collision: must be in freefall" and fxRoot.AssemblyLinearVelocity.Y == -10)
+state = Enum.HumanoidStateType.Freefall
+collectionService.mobs = {friendlyMob, deadMob}
+burst()
+assert(fallLabel.text == "Fall collision: no eligible mob directly below" and fxRoot.AssemblyLinearVelocity.Y == -10)
+collectionService.mobs = {earlierMob}
+fxRoot.Anchored = true
+burst()
+assert(fallLabel.text == "Fall collision: character unavailable")
+fxRoot.Anchored = false
+collectionService.GetTagged = function() error("unavailable") end
+burst()
+assert(fallLabel.text == "Fall collision: mob list unavailable" and fxRoot.AssemblyLinearVelocity.Y == -10)
+collectionService.GetTagged = getTagged
+local oldRollCount = #rollCalls
+burst()
+assert(fxRoot.AssemblyLinearVelocity.X == 2 and fxRoot.AssemblyLinearVelocity.Y == -175 and fxRoot.AssemblyLinearVelocity.Z == 3)
+assert(fallLabel.text == "Fall collision: burst toward Earlier | damage unconfirmed" and #rollCalls == oldRollCount)
+fxRoot.AssemblyLinearVelocity = vector(2, -10, 3)
+toggleFall(false)
+toggleFall(true)
+burst()
+assert(fallLabel.text == "Fall collision: local cooldown" and fxRoot.AssemblyLinearVelocity.Y == -10)
+toggleFall(false)
+
 local statuses = player:Add(node("Statuses", "Folder"))
 AutoShootEnabled = true
 StartCooldownRemover()

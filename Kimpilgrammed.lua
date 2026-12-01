@@ -2033,6 +2033,81 @@ MainTab:CreateButton({
     end,
 })
 
+-- FALL COLLISION EXPERIMENT
+-- A single self-velocity change, not a damage request or enemy manipulation.
+-- The mob fall routine in the reference uses the mob's own velocity; physics
+-- ownership, collisions and server-side checks decide whether anything happens.
+do
+    MainTab:CreateSection("Fall Collision (Experimental)")
+    local enabled = false
+    local nextAttempt = 0
+    local status = MainTab:CreateLabel("Fall collision: disabled")
+    local FALL_SPEED = -175
+    local COOLDOWN = 5
+
+    local function findMobBelow(position)
+        local ok, mobs = pcall(function() return game:GetService("CollectionService"):GetTagged("Mob") end)
+        if not ok or type(mobs) ~= "table" then return nil, "mob list unavailable" end
+        local nearest, nearestDrop
+        for _, mob in ipairs(mobs) do
+            if mob:IsA("Model") and mob:IsDescendantOf(Workspace)
+                and not mob:GetAttribute("Friendly") and not Players:GetPlayerFromCharacter(mob) then
+                local humanoid = mob:FindFirstChildOfClass("Humanoid")
+                local root = mob.PrimaryPart
+                if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+                    local offset = position - root.Position
+                    local horizontalSquared = offset.X * offset.X + offset.Z * offset.Z
+                    if offset.Y >= 3 and offset.Y <= 30 and horizontalSquared <= 16
+                        and (not nearestDrop or offset.Y < nearestDrop) then
+                        nearest, nearestDrop = mob, offset.Y
+                    end
+                end
+            end
+        end
+        if nearest then return nearest end
+        return nil, "no eligible mob directly below"
+    end
+
+    MainTab:CreateToggle({
+        Name = "Enable Fall Collision Experiment",
+        CurrentValue = false,
+        Flag = "FallCollisionExperiment",
+        Callback = function(value)
+            enabled = value == true
+            status:Set(enabled and "Fall collision: enabled; press burst while falling above a mob"
+                or "Fall collision: disabled")
+        end,
+    })
+    MainTab:CreateButton({
+        Name = "Fall Collision Burst",
+        Callback = function()
+            local function report(message) status:Set("Fall collision: " .. message) end
+            if not enabled then report("enable experiment first") return end
+            local now = os.clock()
+            if now < nextAttempt then report("local cooldown") return end
+            local character = LP.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") or root.Anchored then
+                report("character unavailable") return
+            end
+            local okState, state = pcall(function() return humanoid:GetState() end)
+            if not okState or state ~= Enum.HumanoidStateType.Freefall then
+                report("must be in freefall") return
+            end
+            local ok, result = pcall(function()
+                local mob, reason = findMobBelow(root.Position)
+                if not mob then return reason end
+                local velocity = root.AssemblyLinearVelocity
+                root.AssemblyLinearVelocity = Vector3.new(velocity.X, FALL_SPEED, velocity.Z)
+                nextAttempt = now + COOLDOWN
+                return "burst toward " .. mob.Name .. " | damage unconfirmed"
+            end)
+            if ok then report(result) else report("burst failed") warn("Fall collision failed:", result) end
+        end,
+    })
+end
+
 -- ROLL REMOTE LOOP
 -- These are the two payloads observed in the supplied ControlScript. Dive is
 -- normally used in the air; server validation and i-frame coverage are unknown.

@@ -29,6 +29,12 @@ Enable **Attack Warning Assistant** in the Combat tab to see an estimated countd
 
 This is a visual aid, not an automatic parry. It only sees attacks that send that event. The countdown starts when the client receives the event, so network delay can make impact happen sooner than shown. Horizontal distance is approximate: the event does not carry the hitbox's vertical rules or all server-side modifiers. The assistant does not guarantee a hit or safety.
 
+## Fall collision experiment
+
+**Enable Fall Collision Experiment** is off by default. While it is enabled, jump or fall above a hostile tagged mob and press **Fall Collision Burst** once. The button requires a living character in the Freefall state and a live, non-friendly tagged mob whose primary part is 3–30 studs below and within four horizontal studs of your root. It sets your root's vertical assembly velocity to -175 studs/second once, keeps the current horizontal velocity, and applies a five-second local cooldown. It does not steer, teleport, continuously apply force, send a damage remote, or modify the enemy. Turning the toggle off prevents new bursts but cannot undo momentum already applied.
+
+This is a physics experiment, **not a confirmed damage method**. The target check uses centre positions rather than actual collision geometry and does not check for walls. The enemy may not collide or move, and the server may reject or fail to see the movement. Only some mobs use the enemy fall-damage logic in the supplied reference; that logic checks the enemy's own vertical speed, not the player's. The burst can cause your character to take fall damage, die, get flung, or be corrected by the server. Test somewhere safe. No live-game damage has been verified.
+
 ## Roll loop (God Mode)
 
 The God Mode controls cycle the selected **Roll Variants** using a single worker: `Normal` calls the Roll remote without arguments, while `Dive` calls it with `{Dive = true}`. These payloads appear in the supplied StarterPlayer ControlScript; the normal client uses the dive payload for an airborne dive. They are requests, not proof that the server grants invincibility, and sending them does not reproduce the client's roll or dive movement. The Dive variant may be rejected or have other in-game effects depending on the server and character state. Select only `Normal` if you do not want Dive requests. Selecting nothing pauses the loop.
