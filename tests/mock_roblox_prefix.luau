@@ -68,7 +68,18 @@ local services = {Players = players, Workspace = workspace, ReplicatedStorage = 
 local game = {}
 function game:GetService(name) return services[name] end
 function game:HttpGet() return "" end
-local task = {spawn = function() end, wait = function() end}
+local task = {threads = {}}
+function task.spawn(fn)
+    local thread = coroutine.create(fn)
+    table.insert(task.threads, thread)
+    return thread
+end
+function task.wait(seconds) return coroutine.yield(seconds) end
+function task.step(thread)
+    local ok, result = coroutine.resume(thread)
+    assert(ok, result)
+    return result
+end
 local RayfieldMock = {notifications = {}}
 function RayfieldMock:Notify(notification) table.insert(self.notifications, notification) end
 function RayfieldMock:CreateWindow()

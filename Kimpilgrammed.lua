@@ -1282,6 +1282,9 @@ local GodModeEnabled = false
 local GodModeDelay = 0.325
 local GodModeKiraEnabled = false
 local AutoParryEnabled = false
+local AutoParryGeneration = 0
+local AutoParryHold = 0.01
+local AutoParryGap = 0.05
 local SelectedArmorStat = nil
 local ArmorStatDropdown = nil
 local ArmorStatLiveLabel = nil
@@ -1815,30 +1818,92 @@ MainTab:CreateToggle({
 })
 
 -- AUTO PARRY
+-- A repeating block pulse is not synchronized to incoming attacks. Network
+-- latency alone cannot determine the correct phase or make a parry guaranteed.
 MainTab:CreateSection("Auto Parry")
+
+local ParryTimingLabel = MainTab:CreateLabel("Hold: 0.01s | Gap: 0.05s")
+local ParryPingLabel = MainTab:CreateLabel("Network latency: unavailable")
+
+local function UpdateParryTimingLabel()
+    ParryTimingLabel:Set("Hold: " .. tostring(AutoParryHold) .. "s | Gap: " .. tostring(AutoParryGap) .. "s")
+end
+
+local function SetParryTiming(text, minimum, maximum, setter)
+    local value = tonumber(text)
+    if not value or value ~= value or value < minimum or value > maximum then
+        Rayfield:Notify({Title = "Auto Parry", Content = "Enter a number from " .. minimum .. " to " .. maximum .. " seconds.", Duration = 3})
+        return
+    end
+    setter(value)
+    UpdateParryTimingLabel()
+end
+
+MainTab:CreateInput({
+    Name = "Parry Hold (seconds)",
+    PlaceholderText = "0.01 to 1.0",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(text)
+        SetParryTiming(text, 0.01, 1, function(value) AutoParryHold = value end)
+    end,
+})
+
+MainTab:CreateInput({
+    Name = "Parry Gap (seconds)",
+    PlaceholderText = "0.03 to 1.0",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(text)
+        SetParryTiming(text, 0.03, 1, function(value) AutoParryGap = value end)
+    end,
+})
+
+task.spawn(function()
+    while task.wait(1) do
+        local ok, latency = pcall(function() return LP:GetNetworkPing() end)
+        if ok and type(latency) == "number" and latency >= 0 and latency < math.huge then
+            ParryPingLabel:Set("Network latency estimate: " .. tostring(math.floor(latency * 1000 + 0.5)) .. "ms")
+        else
+            ParryPingLabel:Set("Network latency: unavailable")
+        end
+    end
+end)
+
+local function SendBlock(value)
+    local remote = GetRemote("Block")
+    if not remote then return false end
+    return pcall(function() remote:FireServer(value) end)
+end
 
 MainTab:CreateToggle({
     Name = "Auto Parry",
     CurrentValue = false,
     Flag = "AutoParry",
-    Callback = function(Value)
-        AutoParryEnabled = Value
-        if Value then
+    Callback = function(value)
+        AutoParryEnabled = value
+        AutoParryGeneration += 1
+        local generation = AutoParryGeneration
+        if value then
             if not GetRemote("Block") then
                 Rayfield:Notify({Title = "Auto Parry", Content = "Block remote unavailable; waiting for it.", Duration = 3})
             end
-            Rayfield:Notify({Title = "Auto Parry ON", Content = "Spamming parry + unparry.", Duration = 3})
+            Rayfield:Notify({Title = "Auto Parry ON", Content = "Pulsing block; adjust hold and gap as needed. Parry is not guaranteed.", Duration = 4})
             task.spawn(function()
-                while AutoParryEnabled do
-                    pcall(function() local remote = GetRemote("Block"); if remote then remote:FireServer(true) end end)
-                    task.wait(0.01)
-                    pcall(function() local remote = GetRemote("Block"); if remote then remote:FireServer(false) end end)
-                    task.wait(0.05)
+                while AutoParryEnabled and generation == AutoParryGeneration do
+                    if SendBlock(true) then
+                        task.wait(AutoParryHold)
+                        -- A stale loop must not release a newer loop's block.
+                        if not AutoParryEnabled or generation ~= AutoParryGeneration then return end
+                        SendBlock(false)
+                        task.wait(AutoParryGap)
+                    else
+                        -- Avoid a hot loop while the remote is absent or errors.
+                        task.wait(0.5)
+                    end
                 end
             end)
         else
-            pcall(function() local remote = GetRemote("Block"); if remote then remote:FireServer(false) end end)
-            Rayfield:Notify({Title = "Auto Parry OFF", Content = "Parry stopped.", Duration = 3})
+            SendBlock(false)
+            Rayfield:Notify({Title = "Auto Parry OFF", Content = "Block pulse stopped.", Duration = 3})
         end
     end,
 })

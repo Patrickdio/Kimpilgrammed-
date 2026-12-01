@@ -28,6 +28,35 @@ controls["Reference Entry"].config.Callback({"Corrosive Arrow"})
 assert(ReferenceEntryLabel.text == "Corrosive Arrow: Part")
 assert(BuildItemString(nil) == "None")
 assert(BuildItemString({Value = nil, GetAttribute = function() return nil end}) == "None")
+-- Timing inputs reject invalid values and are reflected in subsequent pulses.
+controls["Parry Hold (seconds)"].config.Callback("0.2")
+controls["Parry Gap (seconds)"].config.Callback("0.1")
+controls["Parry Gap (seconds)"].config.Callback("0")
+controls["Parry Hold (seconds)"].config.Callback("not a number")
+assert(AutoParryHold == 0.2 and AutoParryGap == 0.1)
+local block = remotes:Add(node("Block", "RemoteEvent"))
+local blockCalls = {}
+function block:FireServer(value) table.insert(blockCalls, value) end
+local toggleParry = controls["Auto Parry"].config.Callback
+toggleParry(true)
+local first = task.threads[#task.threads]
+assert(task.step(first) == 0.2 and blockCalls[#blockCalls] == true)
+toggleParry(false)
+assert(blockCalls[#blockCalls] == false)
+toggleParry(true)
+local second = task.threads[#task.threads]
+assert(task.step(second) == 0.2 and blockCalls[#blockCalls] == true)
+local before = #blockCalls
+task.step(first)
+assert(#blockCalls == before, "stale loop must not release a newer pulse")
+assert(task.step(second) == 0.1 and blockCalls[#blockCalls] == false)
+toggleParry(false)
+block.Name = "MissingBlock"
+toggleParry(true)
+local missing = task.threads[#task.threads]
+assert(task.step(missing) == 0.5, "missing remote must back off")
+toggleParry(false)
+
 local statuses = player:Add(node("Statuses", "Folder"))
 AutoShootEnabled = true
 StartCooldownRemover()

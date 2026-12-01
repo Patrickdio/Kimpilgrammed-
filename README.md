@@ -13,6 +13,12 @@ The **Reference** tab searches names and Roblox classes from the two supplied bi
 
 The catalogue is informational. Gameplay controls use live objects instead of snapshot entries: arrows can be reloaded with **Refresh Arrows**, NPC dialog uses live `Workspace.NPCs` prompts and can be rescanned, and Bank/Roll/Block are resolved from live `ReplicatedStorage.Remotes` with their recorded classes checked. Missing folders or remotes do not block startup; looping controls wait for missing remotes to appear. The executor-specific features and external Rayfield dependency still need a compatible Roblox environment.
 
+## Auto Parry timing
+
+Auto Parry repeatedly sends block and release commands; it does not detect an incoming attack. **Parry Hold** controls the time between press and release (0.01–1 second), and **Parry Gap** controls the delay before the next press (0.03–1 second). The original defaults are 0.01 and 0.05 seconds. Changes take effect on the next wait, and disabling the toggle sends a release. The latency label is an estimate from `Player:GetNetworkPing()` when available; it is informational and does not automatically correct timing.
+
+Latency, server-side timing and non-parryable attacks mean this cannot guarantee a parry. Pulse timings should be tested and adjusted in game; reducing them does not necessarily improve results, and scheduler/frame timing limits their precision.
+
 ## Updating the snapshot
 
 To regenerate from newer Roblox binary exports, install the optional Python packages `zstandard` and `lz4`, then run:
