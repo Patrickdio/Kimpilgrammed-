@@ -116,6 +116,50 @@ assert(near(GetParryHold(), 0.32), "ping adjustment must be capped")
 UpdateParryPing(true, 0/0)
 assert(AutoParryPing == nil and near(GetParryHold(), 0.2), "invalid ping must fall back")
 
+-- Observe delayed hitbox warnings without triggering any combat remotes.
+local toggleWarnings = controls["Attack Warning Assistant"].config.Callback
+toggleWarnings(true)
+local warningLoop = task.threads[#task.threads]
+assert(task.step(warningLoop) == 0.1)
+assert(AttackWarningLabel.text == "Attack warnings: waiting for remote")
+local warningRemote = remotes:Add(node("AttackWarning", "RemoteEvent"))
+warningRemote.OnClientEvent = event()
+local character = node("Tester", "Model")
+local root = character:Add(node("HumanoidRootPart", "Part"))
+root.Position = vector(0, 0, 0)
+player.Character = character
+assert(task.step(warningLoop) == 0.1)
+assert(AttackWarningLabel.text == "Attack warnings: no active warning")
+warningRemote.OnClientEvent:Fire(vector(3, 100, 4), 6, 10)
+assert(#ActiveAttackWarnings == 1)
+UpdateAttackWarningDisplay()
+assert(string.find(AttackWarningLabel.text, "5 / 6 studs horizontally | inside", 1, true))
+warningRemote.OnClientEvent:Fire(vector(0, 0, 0), -1, 1)
+warningRemote.OnClientEvent:Fire(vector(0, 0, 0), 10, 0/0)
+warningRemote.OnClientEvent:Fire("not a vector", 10, 1)
+assert(#ActiveAttackWarnings == 1, "invalid warning payloads must be ignored")
+ActiveAttackWarnings[1].expires = os.clock() - 1
+UpdateAttackWarningDisplay()
+assert(#ActiveAttackWarnings == 0 and AttackWarningLabel.text == "Attack warnings: no active warning")
+warningRemote.Name = "OldAttackWarning"
+local replacement = remotes:Add(node("AttackWarning", "RemoteEvent"))
+replacement.OnClientEvent = event()
+assert(task.step(warningLoop) == 0.1)
+warningRemote.OnClientEvent:Fire(vector(0, 0, 0), 5, 10)
+assert(#ActiveAttackWarnings == 0, "old remote listener must be disconnected")
+replacement.OnClientEvent:Fire(vector(20, 0, 0), 5, 10)
+assert(#ActiveAttackWarnings == 1)
+UpdateAttackWarningDisplay()
+assert(string.find(AttackWarningLabel.text, "outside", 1, true))
+player.Character = nil
+UpdateAttackWarningDisplay()
+assert(AttackWarningLabel.text == "Attack warnings: character unavailable")
+toggleWarnings(false)
+assert(AttackWarningLabel.text == "Attack warnings: disabled")
+replacement.OnClientEvent:Fire(vector(0, 0, 0), 10, 1)
+assert(#ActiveAttackWarnings == 0, "disabled listener must not retain warnings")
+task.step(warningLoop)
+
 local statuses = player:Add(node("Statuses", "Folder"))
 AutoShootEnabled = true
 StartCooldownRemover()

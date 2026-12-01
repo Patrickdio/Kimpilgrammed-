@@ -13,6 +13,12 @@ The **Reference** tab searches names and Roblox classes from the two supplied bi
 
 The catalogue is informational. Gameplay controls use live objects instead of snapshot entries: arrows can be reloaded with **Refresh Arrows**, NPC dialog uses live `Workspace.NPCs` prompts and can be rescanned, and Bank/Roll/Block are resolved from live `ReplicatedStorage.Remotes` with their recorded classes checked. Missing folders or remotes do not block startup; looping controls wait for missing remotes to appear. The executor-specific features and external Rayfield dependency still need a compatible Roblox environment.
 
+## Attack Warning Assistant
+
+Enable **Attack Warning Assistant** in the Combat tab to see an estimated countdown, horizontal distance from the warning centre, radius, and whether you are horizontally inside it. It listens to the live `ReplicatedStorage.Remotes.AttackWarning` event used by the supplied client script. It reconnects if the remote is replaced and stops listening when disabled.
+
+This is a visual aid, not an automatic parry. It only sees attacks that send that event. The countdown starts when the client receives the event, so network delay can make impact happen sooner than shown. Horizontal distance is approximate: the event does not carry the hitbox's vertical rules or all server-side modifiers. The assistant does not guarantee a hit or safety.
+
 ## Roll loop (God Mode)
 
 The God Mode controls cycle the selected **Roll Variants** using a single worker: `Normal` calls the Roll remote without arguments, while `Dive` calls it with `{Dive = true}`. These payloads appear in the supplied StarterPlayer ControlScript; the normal client uses the dive payload for an airborne dive. They are requests, not proof that the server grants invincibility, and sending them does not reproduce the client's roll or dive movement. The Dive variant may be rejected or have other in-game effects depending on the server and character state. Select only `Normal` if you do not want Dive requests. Selecting nothing pauses the loop.

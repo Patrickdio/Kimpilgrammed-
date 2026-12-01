@@ -1980,6 +1980,103 @@ MainTab:CreateToggle({
     end,
 })
 
+-- ATTACK WARNING ASSISTANT
+-- Only delayed attacks that publish AttackWarning can be displayed. The
+-- countdown starts on receipt and cannot account for network transit time.
+MainTab:CreateSection("Attack Warning Assistant")
+local AttackWarningLabel = MainTab:CreateLabel("Attack warnings: disabled")
+local AttackWarningEnabled = false
+local AttackWarningGeneration = 0
+local AttackWarningRemote = nil
+local AttackWarningConnection = nil
+local ActiveAttackWarnings = {}
+
+local function ClearAttackWarningConnection()
+    if AttackWarningConnection then AttackWarningConnection:Disconnect() end
+    AttackWarningConnection = nil
+    AttackWarningRemote = nil
+end
+
+local function FiniteNumber(value)
+    return type(value) == "number" and value == value and value > -math.huge and value < math.huge
+end
+
+local function AddAttackWarning(center, radius, delay)
+    if not AttackWarningEnabled or typeof(center) ~= "Vector3" then return end
+    if not (FiniteNumber(center.X) and FiniteNumber(center.Y) and FiniteNumber(center.Z)) then return end
+    if not (FiniteNumber(radius) and radius > 0 and radius <= 5000) then return end
+    if not (FiniteNumber(delay) and delay > 0 and delay <= 60) then return end
+    if #ActiveAttackWarnings >= 32 then table.remove(ActiveAttackWarnings, 1) end
+    table.insert(ActiveAttackWarnings, {center = center, radius = radius, expires = os.clock() + delay})
+end
+
+local function UpdateAttackWarningDisplay()
+    local now = os.clock()
+    for i = #ActiveAttackWarnings, 1, -1 do
+        if ActiveAttackWarnings[i].expires <= now then table.remove(ActiveAttackWarnings, i) end
+    end
+    if not AttackWarningRemote then
+        AttackWarningLabel:Set("Attack warnings: waiting for remote")
+        return
+    end
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root or not root:IsA("BasePart") then
+        AttackWarningLabel:Set("Attack warnings: character unavailable")
+        return
+    end
+    local nearest, nearestDistance, nearestInside
+    for _, warning in ipairs(ActiveAttackWarnings) do
+        -- The event does not include the server's vertical-hitbox settings.
+        local dx = root.Position.X - warning.center.X
+        local dz = root.Position.Z - warning.center.Z
+        local distance = math.sqrt(dx * dx + dz * dz)
+        local inside = distance <= warning.radius
+        if not nearest or (inside and not nearestInside) or (inside == nearestInside and warning.expires < nearest.expires) then
+            nearest, nearestDistance, nearestInside = warning, distance, inside
+        end
+    end
+    if not nearest then
+        AttackWarningLabel:Set("Attack warnings: no active warning")
+        return
+    end
+    local remaining = math.max(0, nearest.expires - now)
+    AttackWarningLabel:Set(string.format("Warning: ~%.1fs | %.0f / %.0f studs horizontally | %s", remaining, nearestDistance, nearest.radius, nearestInside and "inside" or "outside"))
+end
+
+MainTab:CreateToggle({
+    Name = "Attack Warning Assistant",
+    CurrentValue = false,
+    Flag = "AttackWarningAssistant",
+    Callback = function(value)
+        AttackWarningEnabled = value == true
+        AttackWarningGeneration += 1
+        local generation = AttackWarningGeneration
+        ClearAttackWarningConnection()
+        ActiveAttackWarnings = {}
+        if not AttackWarningEnabled then
+            AttackWarningLabel:Set("Attack warnings: disabled")
+            return
+        end
+        AttackWarningLabel:Set("Attack warnings: starting")
+        task.spawn(function()
+            while AttackWarningEnabled and generation == AttackWarningGeneration do
+                local remote = GetRemote("AttackWarning")
+                if remote ~= AttackWarningRemote then
+                    ClearAttackWarningConnection()
+                    ActiveAttackWarnings = {}
+                    if remote then
+                        AttackWarningRemote = remote
+                        AttackWarningConnection = remote.OnClientEvent:Connect(AddAttackWarning)
+                    end
+                end
+                UpdateAttackWarningDisplay()
+                task.wait(0.1)
+            end
+        end)
+    end,
+})
+
 -- STATUS COOLDOWN CHANGER
 MainTab:CreateSection("Status Cooldown Changer")
 

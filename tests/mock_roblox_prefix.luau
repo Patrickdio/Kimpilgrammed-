@@ -1,5 +1,13 @@
 -- Test-only minimal Roblox and Rayfield doubles; background tasks are not run.
 local controls = {}
+local nativeTypeof = typeof
+local function typeof(value)
+    if type(value) == "table" and value.__type then return value.__type end
+    return nativeTypeof(value)
+end
+local function vector(x, y, z)
+    return {__type = "Vector3", X = x, Y = y, Z = z}
+end
 local function event()
     local result = {listeners = {}}
     function result:Connect(fn)
@@ -8,9 +16,9 @@ local function event()
         table.insert(self.listeners, connection)
         return connection
     end
-    function result:Fire(value)
+    function result:Fire(...)
         for _, connection in ipairs(self.listeners) do
-            if connection.connected then connection.fn(value) end
+            if connection.connected then connection.fn(...) end
         end
     end
     return result
@@ -41,7 +49,9 @@ local function node(name, className)
         visit(self)
         return result
     end
-    function self:IsA(class) return self.ClassName == class end
+    function self:IsA(class)
+        return self.ClassName == class or (class == "BasePart" and self.ClassName == "Part")
+    end
     function self:IsDescendantOf(ancestor)
         local parent = self.Parent
         while parent do
