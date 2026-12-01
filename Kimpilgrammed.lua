@@ -1281,6 +1281,9 @@ local DepositEnabled = false
 local GodModeEnabled = false
 local GodModeDelay = 0.325
 local GodModeKiraEnabled = false
+local RollLoopGeneration = 0
+local SelectedRollVariants = {"Normal", "Dive"}
+local RollVariantIndex = 1
 local AutoParryEnabled = false
 local AutoParryGeneration = 0
 local AutoParryHold = 0.01
@@ -1749,23 +1752,73 @@ MainTab:CreateButton({
     end,
 })
 
--- GOD MODE
-MainTab:CreateSection("God Mode")
+-- ROLL REMOTE LOOP
+-- These are the two payloads observed in the supplied ControlScript. Dive is
+-- normally used in the air; server validation and i-frame coverage are unknown.
+local RollVariantSenders = {
+    Normal = function(remote) remote:FireServer() end,
+    Dive = function(remote) remote:FireServer({Dive = true}) end,
+}
 
+local function RestartRollLoop()
+    RollLoopGeneration += 1
+    local generation = RollLoopGeneration
+    if not GodModeEnabled and not GodModeKiraEnabled then return end
+    task.spawn(function()
+        while generation == RollLoopGeneration and (GodModeEnabled or GodModeKiraEnabled) do
+            local remote = GetRemote("Roll")
+            local variant = SelectedRollVariants[RollVariantIndex]
+            local sender = variant and RollVariantSenders[variant]
+            if remote and sender then
+                RollVariantIndex = (RollVariantIndex % #SelectedRollVariants) + 1
+                pcall(sender, remote)
+                -- If both toggles are on, the Kiramisu preset takes precedence.
+                task.wait(GodModeKiraEnabled and 0.32 or GodModeDelay)
+            else
+                -- Missing remote or no selected variant: retry without a hot loop.
+                task.wait(0.5)
+            end
+        end
+    end)
+end
+
+MainTab:CreateSection("God Mode")
 local GodModeDelayLabel = MainTab:CreateLabel("Current Delay: " .. tostring(GodModeDelay))
+
+MainTab:CreateDropdown({
+    Name = "Roll Variants (Multi-Select)",
+    Options = {"Normal", "Dive"},
+    CurrentOption = {"Normal", "Dive"},
+    MultipleOptions = true,
+    Callback = function(options)
+        local selected = {}
+        local seen = {}
+        for _, name in ipairs(options or {}) do
+            if RollVariantSenders[name] and not seen[name] then
+                table.insert(selected, name)
+                seen[name] = true
+            end
+        end
+        SelectedRollVariants = selected
+        RollVariantIndex = 1
+        if #selected == 0 then
+            Rayfield:Notify({Title = "Roll Variants", Content = "No variant selected; the loop is paused.", Duration = 3})
+        end
+    end,
+})
 
 MainTab:CreateInput({
     Name = "Set Delay",
-    PlaceholderText = "Enter delay e.g. 0.165",
+    PlaceholderText = "0.05 to 5 seconds",
     RemoveTextAfterFocusLost = false,
-    Callback = function(Text)
-        local num = tonumber(Text)
-        if num and num > 0 then
+    Callback = function(text)
+        local num = tonumber(text)
+        if num and num == num and num >= 0.05 and num <= 5 then
             GodModeDelay = num
             GodModeDelayLabel:Set("Current Delay: " .. tostring(GodModeDelay))
             Rayfield:Notify({Title = "God Mode", Content = "Delay set to " .. tostring(GodModeDelay), Duration = 3})
         else
-            Rayfield:Notify({Title = "God Mode", Content = "Invalid number.", Duration = 3})
+            Rayfield:Notify({Title = "God Mode", Content = "Enter a delay from 0.05 to 5 seconds.", Duration = 3})
         end
     end,
 })
@@ -1774,47 +1827,36 @@ MainTab:CreateToggle({
     Name = "God Mode",
     CurrentValue = false,
     Flag = "GodMode",
-    Callback = function(Value)
-        GodModeEnabled = Value
-        if Value then
+    Callback = function(value)
+        GodModeEnabled = value
+        RestartRollLoop()
+        if value then
             if not GetRemote("Roll") then
                 Rayfield:Notify({Title = "God Mode", Content = "Roll remote unavailable; waiting for it.", Duration = 3})
             end
-            Rayfield:Notify({Title = "God Mode ON", Content = "Delay: " .. tostring(GodModeDelay), Duration = 3})
-            task.spawn(function()
-                while GodModeEnabled do
-                    pcall(function() local remote = GetRemote("Roll"); if remote then remote:FireServer() end end)
-                    task.wait(GodModeDelay)
-                end
-            end)
+            Rayfield:Notify({Title = "Roll Loop ON", Content = "Cycling selected variants; invincibility is not guaranteed.", Duration = 4})
         else
-            Rayfield:Notify({Title = "God Mode OFF", Content = "Roll spam stopped.", Duration = 3})
+            Rayfield:Notify({Title = "Roll Loop", Content = GodModeKiraEnabled and "Kiramisu preset is still active." or "Stopped.", Duration = 3})
         end
     end,
 })
 
 -- GOD MODE (KIRAMISU + DANCER)
 MainTab:CreateSection("God Mode (Kiramisu+Dancer)")
-
 MainTab:CreateToggle({
     Name = "God Mode (Kiramisu+Dancer)",
     CurrentValue = false,
     Flag = "GodModeKira",
-    Callback = function(Value)
-        GodModeKiraEnabled = Value
-        if Value then
+    Callback = function(value)
+        GodModeKiraEnabled = value
+        RestartRollLoop()
+        if value then
             if not GetRemote("Roll") then
                 Rayfield:Notify({Title = "God Mode", Content = "Roll remote unavailable; waiting for it.", Duration = 3})
             end
-            Rayfield:Notify({Title = "God Mode (Kiramisu+Dancer) ON", Content = "Delay: 0.32", Duration = 3})
-            task.spawn(function()
-                while GodModeKiraEnabled do
-                    pcall(function() local remote = GetRemote("Roll"); if remote then remote:FireServer() end end)
-                    task.wait(0.32)
-                end
-            end)
+            Rayfield:Notify({Title = "Roll Loop", Content = "Kiramisu preset: 0.32s delay. Invincibility is not guaranteed.", Duration = 4})
         else
-            Rayfield:Notify({Title = "God Mode (Kiramisu+Dancer) OFF", Content = "Roll spam stopped.", Duration = 3})
+            Rayfield:Notify({Title = "Roll Loop", Content = GodModeEnabled and "Normal preset is still active." or "Stopped.", Duration = 3})
         end
     end,
 })

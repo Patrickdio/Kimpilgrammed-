@@ -13,6 +13,12 @@ The **Reference** tab searches names and Roblox classes from the two supplied bi
 
 The catalogue is informational. Gameplay controls use live objects instead of snapshot entries: arrows can be reloaded with **Refresh Arrows**, NPC dialog uses live `Workspace.NPCs` prompts and can be rescanned, and Bank/Roll/Block are resolved from live `ReplicatedStorage.Remotes` with their recorded classes checked. Missing folders or remotes do not block startup; looping controls wait for missing remotes to appear. The executor-specific features and external Rayfield dependency still need a compatible Roblox environment.
 
+## Roll loop (God Mode)
+
+The God Mode controls cycle the selected **Roll Variants** using a single worker: `Normal` calls the Roll remote without arguments, while `Dive` calls it with `{Dive = true}`. These payloads appear in the supplied StarterPlayer ControlScript; the normal client uses the dive payload for an airborne dive. They are requests, not proof that the server grants invincibility, and sending them does not reproduce the client's roll or dive movement. The Dive variant may be rejected or have other in-game effects depending on the server and character state. Select only `Normal` if you do not want Dive requests. Selecting nothing pauses the loop.
+
+The delay input accepts 0.05–5 seconds. The legacy Kiramisu+Dancer preset uses 0.32 seconds and takes precedence if both toggles are enabled; it does not check for equipment. Turning off one toggle leaves the loop running if the other is on. The storm-boot and Morline actions require contextual movement or hit data and are not included. Server validation, cooldowns, latency and attacks that bypass dodge can still cause damage; continuous invincibility is not guaranteed.
+
 ## Auto Parry timing
 
 Auto Parry repeatedly sends block and release commands; it does not detect an incoming attack. **Parry Hold** is the base time between press and release (0.01–1 second), and **Parry Gap** is the delay before the next press (0.03–1 second). The defaults are 0.01 and 0.05 seconds. Changes apply to subsequent waits, and disabling Auto Parry sends a release.

@@ -28,6 +28,43 @@ controls["Reference Entry"].config.Callback({"Corrosive Arrow"})
 assert(ReferenceEntryLabel.text == "Corrosive Arrow: Part")
 assert(BuildItemString(nil) == "None")
 assert(BuildItemString({Value = nil, GetAttribute = function() return nil end}) == "None")
+-- The roll loop uses only observed payloads, respects selection, and has one worker.
+local roll = remotes:Add(node("Roll", "RemoteEvent"))
+local rollCalls = {}
+function roll:FireServer(...) table.insert(rollCalls, table.pack(...)) end
+local toggleRoll = controls["God Mode"].config.Callback
+local toggleKira = controls["God Mode (Kiramisu+Dancer)"].config.Callback
+local selectRoll = controls["Roll Variants (Multi-Select)"].config.Callback
+controls["Set Delay"].config.Callback("0")
+assert(GodModeDelay == 0.325, "unsafe delay must be rejected")
+toggleRoll(true)
+local normalLoop = task.threads[#task.threads]
+assert(task.step(normalLoop) == 0.325 and rollCalls[1].n == 0)
+assert(task.step(normalLoop) == 0.325 and rollCalls[2].n == 1 and rollCalls[2][1].Dive == true)
+toggleKira(true)
+local kiraLoop = task.threads[#task.threads]
+local rollCount = #rollCalls
+task.step(normalLoop)
+assert(#rollCalls == rollCount, "superseded roll loop must stop")
+assert(task.step(kiraLoop) == 0.32 and rollCalls[#rollCalls].n == 0)
+selectRoll({"Dive", "Dive", "Unsupported"})
+assert(#SelectedRollVariants == 1)
+assert(task.step(kiraLoop) == 0.32 and rollCalls[#rollCalls][1].Dive == true)
+selectRoll({})
+rollCount = #rollCalls
+assert(task.step(kiraLoop) == 0.5 and #rollCalls == rollCount)
+selectRoll({"Normal"})
+roll.Name = "MissingRoll"
+assert(task.step(kiraLoop) == 0.5, "missing roll remote must back off")
+roll.Name = "Roll"
+toggleKira(false)
+local resumedNormal = task.threads[#task.threads]
+assert(task.step(resumedNormal) == 0.325 and rollCalls[#rollCalls].n == 0)
+toggleRoll(false)
+rollCount = #rollCalls
+task.step(resumedNormal)
+assert(#rollCalls == rollCount, "disabled roll loop must stop")
+
 -- Timing inputs reject invalid values and are reflected in subsequent pulses.
 controls["Parry Hold (seconds)"].config.Callback("0.2")
 controls["Parry Gap (seconds)"].config.Callback("0.1")
