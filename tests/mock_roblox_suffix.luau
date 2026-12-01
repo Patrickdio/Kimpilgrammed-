@@ -231,6 +231,11 @@ local earlierMob, earlierHumanoid = makeMob("Earlier", vector(3, 0, 1), 100, fal
 local friendlyMob = makeMob("Friendly", vector(1, 0, 0), 100, true)
 local deadMob = makeMob("Dead", vector(2, 0, 0), 0, false)
 local farMob = makeMob("Far", vector(4, 0, 8), 100, false)
+local widenedMob, widenedHumanoid = makeMob("Widened", vector(4, 0, 7), 100, false)
+collectionService.mobs = {widenedMob, farMob}
+assert(FindMorlineTarget(vector(0, 0, 0), vector(10, 0, 0)) == widenedHumanoid, "new search range should include targets seven studs from the path")
+collectionService.mobs = {farMob}
+assert(FindMorlineTarget(vector(0, 0, 0), vector(10, 0, 0)) == nil, "targets at the eight-stud boundary remain outside")
 collectionService.mobs = {laterMob, friendlyMob, farMob, deadMob, earlierMob}
 local target, point, targetName = FindMorlineTarget(vector(0, 0, 0), vector(10, 0, 0))
 assert(target == earlierHumanoid and targetName == "Earlier" and point.X == 3)
@@ -274,6 +279,9 @@ function collectionService:GetTagged() error("unavailable") end
 TrySandevistanMorline(fxCharacter, vector(0, 0, 0), vector(10, 0, 0))
 assert(#rollCalls == beforeMorline + 1 and SandevistanMorlineLabel.text == "Morline dash: mob list unavailable")
 collectionService.GetTagged = getTagged
+collectionService.mobs = {widenedMob}
+TrySandevistanMorline(fxCharacter, vector(0, 0, 0), vector(10, 0, 0))
+assert(#rollCalls == beforeMorline + 2 and rollCalls[#rollCalls][1].Got == widenedHumanoid, "wider-range target should receive a request")
 toggleMorline(false)
 toggleSandevistan(false)
 

@@ -1862,8 +1862,9 @@ local function LooksLikeStormDash(distance, deltaTime)
         and distance >= 4 and distance <= 23 and distance / deltaTime >= 60
 end
 
--- Morline's supplied client script searches tagged mobs with a six-stud radius
--- and passes a Humanoid as Got. This approximates that search along the dash.
+-- The supplied client uses a six-stud radius and passes a Humanoid as Got.
+-- Search a little wider locally; the server may still enforce its own range.
+local MORLINE_SEARCH_RADIUS = 8
 local function FindMorlineTarget(origin, destination)
     local delta = destination - origin
     local lengthSquared = delta:Dot(delta)
@@ -1880,7 +1881,7 @@ local function FindMorlineTarget(origin, destination)
                 local offset = root.Position - origin
                 local progress = math.clamp(offset:Dot(delta) / lengthSquared, 0, 1)
                 local point = origin + delta * progress
-                if (root.Position - point).Magnitude < 6 and (not bestProgress or progress < bestProgress) then
+                if (root.Position - point).Magnitude < MORLINE_SEARCH_RADIUS and (not bestProgress or progress < bestProgress) then
                     bestHumanoid, bestPoint, bestProgress, bestName = humanoid, point, progress, mob.Name
                 end
             end
