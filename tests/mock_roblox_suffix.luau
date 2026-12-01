@@ -160,6 +160,55 @@ replacement.OnClientEvent:Fire(vector(0, 0, 0), 10, 1)
 assert(#ActiveAttackWarnings == 0, "disabled listener must not retain warnings")
 task.step(warningLoop)
 
+-- Local Sandevistan visuals react to short, fast moves only with equipped boots.
+local toggleSandevistan = controls["Sandevistan Local FX"].config.Callback
+local fxCharacter = node("Tester", "Model")
+local fxRoot = fxCharacter:Add(node("HumanoidRootPart", "Part"))
+fxRoot.Transparency = 1
+fxRoot.Position = vector(0, 0, 0)
+local fxTorso = fxCharacter:Add(node("Torso", "Part"))
+fxTorso.CFrame = setmetatable({}, {__sub = function(_, _) return "previous-frame" end})
+player.Character = fxCharacter
+toggleSandevistan(true)
+runService.Heartbeat:Fire(0.016)
+assert(SandevistanLabel.text == "Sandevistan: equip real Storm Boots")
+assert(not LooksLikeStormDash(10, 0.3) and not LooksLikeStormDash(2, 0.016))
+assert(LooksLikeStormDash(10, 0.016))
+local equipped = player:Add(node("EquippedAccessories", "Folder"))
+local boots = equipped:Add(node("1", "StringValue"))
+boots.Value = "Storm Boots"
+runService.Heartbeat:Fire(0.016)
+assert(SandevistanLabel.text == "Sandevistan: roll normally | effects are local")
+local beforeFX = #createdInstances
+local respawned = node("Respawned", "Model")
+local respawnRoot = respawned:Add(node("HumanoidRootPart", "Part"))
+respawnRoot.Position = vector(500, 0, 0)
+player.Character = respawned
+runService.Heartbeat:Fire(0.016)
+assert(#createdInstances == beforeFX, "respawn must reset the movement baseline")
+player.Character = fxCharacter
+runService.Heartbeat:Fire(0.016)
+fxRoot.Position = vector(10, 0, 0)
+runService.Heartbeat:Fire(0.016)
+assert(#createdInstances == beforeFX + 2, "one local tint and one ghost folder should be created")
+local tint = createdInstances[beforeFX + 1]
+local ghosts = createdInstances[beforeFX + 2]
+local ghost = clonedParts[#clonedParts]
+assert(tint.Parent == lighting and tint.tweened)
+assert(ghosts.Parent == workspace.CurrentCamera)
+assert(ghost.Parent == ghosts and ghost.CFrame == "previous-frame" and ghost.tweened)
+assert(ghost.Anchored and not ghost.CanCollide and not ghost.CanTouch and not ghost.CanQuery)
+toggleSandevistan(false)
+assert(tint.destroyed and ghosts.destroyed and SandevistanConnection == nil)
+local countFX = #createdInstances
+fxRoot.Position = vector(20, 0, 0)
+runService.Heartbeat:Fire(0.016)
+assert(#createdInstances == countFX, "disabled helper must stop observing")
+controls["Preview Sandevistan Local FX"].config.Callback()
+assert(#createdInstances == countFX + 2, "preview should work even while disabled")
+StopSandevistan()
+for _, callback in ipairs(task.delayed) do callback() end
+
 local statuses = player:Add(node("Statuses", "Folder"))
 AutoShootEnabled = true
 StartCooldownRemover()

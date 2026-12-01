@@ -1752,6 +1752,171 @@ MainTab:CreateButton({
     end,
 })
 
+-- SANDEVISTAN-INSPIRED LOCAL VISUALS
+-- This helper never moves the character or fires a remote. The game performs
+-- the actual Storm Boots roll; this only reacts to short, fast displacements.
+MainTab:CreateSection("Sandevistan (Local Visuals)")
+local SandevistanLabel = MainTab:CreateLabel("Sandevistan: disabled")
+local SandevistanEnabled = false
+local SandevistanConnection = nil
+local SandevistanRoot = nil
+local SandevistanLastPosition = nil
+local SandevistanLastEffect = nil
+local SandevistanVisuals = {}
+local SandevistanStatus = nil
+
+local function SetSandevistanStatus(text)
+    if SandevistanStatus ~= text then
+        SandevistanStatus = text
+        SandevistanLabel:Set(text)
+    end
+end
+
+local function HasEquippedStormBoots()
+    local equipped = LP:FindFirstChild("EquippedAccessories")
+    if not equipped then return false end
+    for _, slot in ipairs(equipped:GetChildren()) do
+        if slot:IsA("StringValue") and slot.Value == "Storm Boots" then return true end
+    end
+    return false
+end
+
+local function TrackSandevistanVisual(object)
+    SandevistanVisuals[object] = true
+    task.delay(0.55, function()
+        SandevistanVisuals[object] = nil
+        object:Destroy()
+    end)
+end
+
+local function ClearSandevistanVisuals()
+    for object in pairs(SandevistanVisuals) do
+        object:Destroy()
+        SandevistanVisuals[object] = nil
+    end
+end
+
+local function PlaySandevistanVisuals(character, displacement)
+    local tweenService = game:GetService("TweenService")
+    local lighting = game:GetService("Lighting")
+    local tint = Instance.new("ColorCorrectionEffect")
+    tint.Name = "KimpilSandevistanLocal"
+    tint.TintColor = Color3.fromRGB(145, 255, 232)
+    tint.Brightness = 0.08
+    tint.Saturation = -0.15
+    tint.Parent = lighting
+    TrackSandevistanVisual(tint)
+    pcall(function()
+        tweenService:Create(tint, TweenInfo.new(0.45), {
+            TintColor = Color3.new(1, 1, 1), Brightness = 0, Saturation = 0,
+        }):Play()
+    end)
+
+    local camera = Workspace.CurrentCamera
+    if not camera or not character then return end
+    local ghosts = Instance.new("Folder")
+    ghosts.Name = "KimpilSandevistanLocal"
+    ghosts.Parent = camera
+    TrackSandevistanVisual(ghosts)
+    local count = 0
+    for _, part in ipairs(character:GetChildren()) do
+        if count >= 20 then break end
+        if part:IsA("BasePart") and part.Transparency < 0.95 and part.Archivable then
+            local ok, ghost = pcall(function() return part:Clone() end)
+            if ok and ghost then
+                local configured = pcall(function()
+                    ghost:ClearAllChildren()
+                    ghost.Anchored = true
+                    ghost.CanCollide = false
+                    ghost.CanTouch = false
+                    ghost.CanQuery = false
+                    ghost.CastShadow = false
+                    ghost.Material = Enum.Material.Neon
+                    ghost.Color = Color3.fromRGB(75, 255, 220)
+                    ghost.Transparency = 0.55
+                    ghost.CFrame = part.CFrame - displacement
+                    ghost.Parent = ghosts
+                    tweenService:Create(ghost, TweenInfo.new(0.45), {Transparency = 1}):Play()
+                end)
+                if not configured then ghost:Destroy() end
+                count += 1
+            end
+        end
+    end
+end
+
+local function LooksLikeStormDash(distance, deltaTime)
+    return type(distance) == "number" and type(deltaTime) == "number"
+        and deltaTime > 0 and deltaTime <= 0.2
+        and distance >= 4 and distance <= 23 and distance / deltaTime >= 60
+end
+
+local function StopSandevistan()
+    Disconnect(SandevistanConnection)
+    SandevistanConnection = nil
+    SandevistanRoot = nil
+    SandevistanLastPosition = nil
+    SandevistanLastEffect = nil
+    ClearSandevistanVisuals()
+end
+
+MainTab:CreateToggle({
+    Name = "Sandevistan Local FX",
+    CurrentValue = false,
+    Flag = "SandevistanLocalFX",
+    Callback = function(value)
+        SandevistanEnabled = value == true
+        StopSandevistan()
+        if not SandevistanEnabled then
+            SetSandevistanStatus("Sandevistan: disabled")
+            return
+        end
+        SetSandevistanStatus("Sandevistan: checking equipment")
+        SandevistanConnection = game:GetService("RunService").Heartbeat:Connect(function(deltaTime)
+            local character = LP.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            if not HasEquippedStormBoots() then
+                SandevistanRoot, SandevistanLastPosition = nil, nil
+                SetSandevistanStatus("Sandevistan: equip real Storm Boots")
+                return
+            end
+            if not root or not root:IsA("BasePart") then
+                SandevistanRoot, SandevistanLastPosition = nil, nil
+                SetSandevistanStatus("Sandevistan: waiting for character")
+                return
+            end
+            SetSandevistanStatus("Sandevistan: roll normally | effects are local")
+            local position = root.Position
+            if SandevistanRoot == root and SandevistanLastPosition then
+                local displacement = position - SandevistanLastPosition
+                local now = os.clock()
+                if LooksLikeStormDash(displacement.Magnitude, deltaTime)
+                    and (not SandevistanLastEffect or now - SandevistanLastEffect >= 0.4) then
+                    SandevistanLastEffect = now
+                    local ok, err = pcall(PlaySandevistanVisuals, character, displacement)
+                    if not ok then warn("Sandevistan visuals failed:", err) end
+                end
+            end
+            SandevistanRoot, SandevistanLastPosition = root, position
+        end)
+    end,
+})
+
+MainTab:CreateButton({
+    Name = "Preview Sandevistan Local FX",
+    Callback = function()
+        local character = LP.Character
+        if not character then
+            Rayfield:Notify({Title = "Sandevistan", Content = "Character unavailable.", Duration = 3})
+            return
+        end
+        local ok, err = pcall(PlaySandevistanVisuals, character, Vector3.new(0, 0, 0))
+        if not ok then
+            Rayfield:Notify({Title = "Sandevistan", Content = tostring(err), Duration = 3})
+        end
+    end,
+})
+
 -- ROLL REMOTE LOOP
 -- These are the two payloads observed in the supplied ControlScript. Dive is
 -- normally used in the air; server validation and i-frame coverage are unknown.

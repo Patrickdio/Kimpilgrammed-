@@ -13,6 +13,12 @@ The **Reference** tab searches names and Roblox classes from the two supplied bi
 
 The catalogue is informational. Gameplay controls use live objects instead of snapshot entries: arrows can be reloaded with **Refresh Arrows**, NPC dialog uses live `Workspace.NPCs` prompts and can be rescanned, and Bank/Roll/Block are resolved from live `ReplicatedStorage.Remotes` with their recorded classes checked. Missing folders or remotes do not block startup; looping controls wait for missing remotes to appear. The executor-specific features and external Rayfield dependency still need a compatible Roblox environment.
 
+## Sandevistan local visual helper
+
+In the Combat tab, enable **Sandevistan Local FX**, equip Storm Boots through the game, and use your usual roll control. The helper watches for a short, fast displacement while the local accessory slots show Storm Boots, then creates a temporary cyan tint and a non-colliding afterimage. **Preview Sandevistan Local FX** shows the visual without requiring boots. Disabling the helper disconnects the movement listener and removes its active visuals.
+
+This does not send a Roll request, change movement, grant invulnerability, or slow other players. The tint and afterimage are **local-only**; other players may see the game's own dash if the server accepts it, but not these effects. The detection is approximate: it can miss short dashes or low-frame-rate movement and may also trigger on other sudden movement. A locally faked accessory slot can trigger the visuals but does not establish server ownership of Storm Boots. The effects have not been verified in a live game.
+
 ## Attack Warning Assistant
 
 Enable **Attack Warning Assistant** in the Combat tab to see an estimated countdown, horizontal distance from the warning centre, radius, and whether you are horizontally inside it. It listens to the live `ReplicatedStorage.Remotes.AttackWarning` event used by the supplied client script. It reconnects if the remote is replaced and stops listening when disabled.

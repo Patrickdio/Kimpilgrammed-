@@ -6,7 +6,8 @@ local function typeof(value)
     return nativeTypeof(value)
 end
 local function vector(x, y, z)
-    return {__type = "Vector3", X = x, Y = y, Z = z}
+    local value = {__type = "Vector3", X = x, Y = y, Z = z, Magnitude = math.sqrt(x*x + y*y + z*z)}
+    return setmetatable(value, {__sub = function(a, b) return vector(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end})
 end
 local function event()
     local result = {listeners = {}}
@@ -23,8 +24,9 @@ local function event()
     end
     return result
 end
+local clonedParts = {}
 local function node(name, className)
-    local self = {Name = name, ClassName = className, children = {}, ChildAdded = event(), Parent = nil}
+    local self = {Name = name, ClassName = className, children = {}, ChildAdded = event(), Parent = nil, Archivable = true, Transparency = 0}
     function self:Add(child)
         child.Parent = self
         table.insert(self.children, child)
@@ -61,6 +63,12 @@ local function node(name, className)
         return false
     end
     function self:GetAttribute() return nil end
+    function self:Clone()
+        local clone = node(self.Name, self.ClassName)
+        table.insert(clonedParts, clone)
+        return clone
+    end
+    function self:ClearAllChildren() self.children = {} end
     function self:Destroy() self.destroyed = true end
     return self
 end
@@ -74,11 +82,29 @@ local npcs = workspace:Add(node("NPCs", "Folder"))
 local merchant = npcs:Add(node("Merchant", "Model"))
 local part = merchant:Add(node("HumanoidRootPart", "Part"))
 local prompt = part:Add(node("DialogClick", "ProximityPrompt"))
-local services = {Players = players, Workspace = workspace, ReplicatedStorage = storage}
+local runService = {Heartbeat = event()}
+local lighting = node("Lighting", "Lighting")
+local tweens = {}
+function tweens:Create(object, info, properties)
+    return {Play = function() object.tweened = true end}
+end
+workspace.CurrentCamera = node("Camera", "Camera")
+local services = {Players = players, Workspace = workspace, ReplicatedStorage = storage, RunService = runService, Lighting = lighting, TweenService = tweens}
 local game = {}
 function game:GetService(name) return services[name] end
 function game:HttpGet() return "" end
-local task = {threads = {}}
+local createdInstances = {}
+local Instance = {new = function(class)
+    local object = node(class, class)
+    table.insert(createdInstances, object)
+    return object
+end}
+local Color3 = {fromRGB = function(r, g, b) return {r, g, b} end, new = function(r, g, b) return {r, g, b} end}
+local Vector3 = {new = vector}
+local TweenInfo = {new = function(duration) return {duration = duration} end}
+local Enum = {Material = {Neon = "Neon"}}
+local task = {threads = {}, delayed = {}}
+function task.delay(seconds, fn) table.insert(task.delayed, fn) end
 function task.spawn(fn)
     local thread = coroutine.create(fn)
     table.insert(task.threads, thread)
