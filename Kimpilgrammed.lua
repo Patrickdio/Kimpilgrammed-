@@ -1,0 +1,2357 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "GERMAN SCIENCE IS THE BEST",
+   LoadingTitle = "Ratatata",
+   LoadingSubtitle = "by Kimmy",
+   ConfigurationSaving = {Enabled = false}
+})
+
+-- Services
+local Players = game:GetService("Players")
+local LP = Players.LocalPlayer
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- BEGIN GENERATED REFERENCE DATA (tools/embed_reference.py)
+local ReferenceData = {
+    ["Arrows"] = {
+        path = "ReplicatedStorage.Arrows",
+        entries = {
+            ["Arrow"] = {["Part"] = 1},
+            ["Cerulean Drill"] = {["MeshPart"] = 1},
+            ["Corrosive Arrow"] = {["Part"] = 1},
+            ["Explosive Arrow"] = {["Part"] = 1},
+            ["Fire Arrow"] = {["Part"] = 1},
+            ["Flare Arrow"] = {["Part"] = 1},
+            ["Fracturing Arrow"] = {["Part"] = 1},
+            ["Grapple Arrow"] = {["Part"] = 1},
+            ["Heavy Arrow"] = {["Part"] = 1},
+            ["Ice Arrow"] = {["Part"] = 1},
+            ["Magma Slime Arrow"] = {["Part"] = 1},
+            ["Pink Slime Arrow"] = {["Part"] = 1},
+            ["Scrap Arrow"] = {["Part"] = 1},
+            ["Shock Arrow"] = {["Part"] = 1},
+            ["Silver Arrow"] = {["Part"] = 1},
+            ["Slime Arrow"] = {["Part"] = 1},
+            ["Sludge Arrow"] = {["Part"] = 1},
+            ["Sludge Bomb Arrow"] = {["Part"] = 1},
+            ["Splitting Arrow"] = {["Part"] = 1},
+        },
+    },
+    ["Accessories"] = {
+        path = "ReplicatedStorage.Accessories",
+        entries = {
+            ["Acute Lens"] = {["MeshPart"] = 1},
+            ["Adrenaline Ring"] = {["MeshPart"] = 1},
+            ["Aggressive Alchemical Amulet"] = {["MeshPart"] = 1},
+            ["Ammo Box"] = {["MeshPart"] = 1},
+            ["Amulet of Alleviation"] = {["MeshPart"] = 1},
+            ["Anima Fang"] = {["MeshPart"] = 1},
+            ["Assassin Whetstone"] = {["MeshPart"] = 1},
+            ["Attention Amulet"] = {["MeshPart"] = 1},
+            ["Augmented Gel Quiver"] = {["MeshPart"] = 1},
+            ["Azure Needle Talisman"] = {["MeshPart"] = 1},
+            ["Azurebloom Bracelets"] = {["MeshPart"] = 1},
+            ["Bandaid"] = {["MeshPart"] = 1},
+            ["Battle Quiver"] = {["MeshPart"] = 1},
+            ["Bear Clover"] = {["MeshPart"] = 1},
+            ["Berserk Glove"] = {["MeshPart"] = 1},
+            ["Black Belt"] = {["MeshPart"] = 1},
+            ["Blood Chalice"] = {["MeshPart"] = 1},
+            ["Bloody Tear"] = {["MeshPart"] = 1},
+            ["Blue Needle Talisman"] = {["MeshPart"] = 1},
+            ["Bouncy Bullets"] = {["MeshPart"] = 1},
+            ["Bouncy Ring"] = {["MeshPart"] = 1},
+            ["Brass Anklet"] = {["MeshPart"] = 1},
+            ["Brilliant Cape"] = {["Part"] = 1},
+            ["Cactus Fruit"] = {["UnionOperation"] = 1},
+            ["Catalytic Coin"] = {["MeshPart"] = 1},
+            ["Caustic Fang"] = {["MeshPart"] = 1},
+            ["Celestial Ring"] = {["MeshPart"] = 1},
+            ["Challenge Medal"] = {["MeshPart"] = 1},
+            ["Chaos Brand"] = {["MeshPart"] = 1},
+            ["Cloud Boots"] = {["MeshPart"] = 1},
+            ["Cloud Glove"] = {["MeshPart"] = 1},
+            ["Cloud Pendant"] = {["MeshPart"] = 1},
+            ["Clouded Eyeglass"] = {["MeshPart"] = 1},
+            ["Combo Glove"] = {["MeshPart"] = 1},
+            ["Combustion Engine"] = {["MeshPart"] = 1},
+            ["Compound Agent"] = {["MeshPart"] = 1},
+            ["Congrat's Amulet"] = {["MeshPart"] = 1},
+            ["Copper Gauntlet"] = {["MeshPart"] = 1},
+            ["Copper Ring"] = {["MeshPart"] = 1},
+            ["Corroded Scalpel"] = {["MeshPart"] = 1},
+            ["Cosmic Conch"] = {["MeshPart"] = 1},
+            ["Crazy Bullets"] = {["MeshPart"] = 1},
+            ["Crimson Whetstone"] = {["MeshPart"] = 1},
+            ["Cruel Caestus"] = {["MeshPart"] = 1},
+            ["Curious Charcoal"] = {["MeshPart"] = 1},
+            ["Cursed Doll"] = {["MeshPart"] = 1},
+            ["Dagger Sheath"] = {["MeshPart"] = 1},
+            ["Dancer's Necklace"] = {["MeshPart"] = 1},
+            ["Decisive Glove"] = {["MeshPart"] = 1},
+            ["Decoy Doll"] = {["MeshPart"] = 1},
+            ["Delicate Bowstring"] = {["MeshPart"] = 1},
+            ["Delicate Egg"] = {["MeshPart"] = 1},
+            ["Demetal Bullets"] = {["MeshPart"] = 1},
+            ["Diamond Ring"] = {["MeshPart"] = 1},
+            ["Draining Stake"] = {["MeshPart"] = 1},
+            ["Duelist's Glove"] = {["MeshPart"] = 1},
+            ["Duelist's Ring"] = {["MeshPart"] = 1},
+            ["Duplicitous Perfume"] = {["MeshPart"] = 1},
+            ["Egg Shell"] = {["MeshPart"] = 1},
+            ["Eggie Drone"] = {["Model"] = 1},
+            ["Ego Gland"] = {["MeshPart"] = 1},
+            ["Elemental Quiver"] = {["MeshPart"] = 1},
+            ["Elite Gibberish"] = {["MeshPart"] = 1},
+            ["Elite Shield"] = {["MeshPart"] = 1},
+            ["Emerald Pendant"] = {["MeshPart"] = 1},
+            ["Enlightened Gills"] = {["Model"] = 1},
+            ["Entangler Vortex"] = {["MeshPart"] = 1},
+            ["Ergonomic Glove"] = {["MeshPart"] = 1},
+            ["Evil Flow"] = {["MeshPart"] = 1},
+            ["Evil Mana Squid"] = {["Part"] = 1},
+            ["Eyepatch"] = {["Part"] = 1},
+            ["Fairy Figure"] = {["MeshPart"] = 1},
+            ["Festering Soapstone"] = {["MeshPart"] = 1},
+            ["Fetid Crabspawn"] = {["MeshPart"] = 1},
+            ["Fiber Glass"] = {["MeshPart"] = 1},
+            ["Fiery Stone"] = {["MeshPart"] = 1},
+            ["Flameheart Amulet"] = {["MeshPart"] = 1},
+            ["Foley Cloak"] = {["MeshPart"] = 1},
+            ["Fragile Whetstone"] = {["MeshPart"] = 1},
+            ["Freezeflame Gauntlet"] = {["MeshPart"] = 1},
+            ["Frog Leg"] = {["MeshPart"] = 1},
+            ["Frost Cone"] = {["MeshPart"] = 1},
+            ["Frozen Gem"] = {["MeshPart"] = 1},
+            ["Frying Pan"] = {["MeshPart"] = 1},
+            ["Fused Tempest"] = {["MeshPart"] = 1},
+            ["Gavel Ring"] = {["MeshPart"] = 1},
+            ["Gel Quiver"] = {["MeshPart"] = 1},
+            ["Gel Shield"] = {["MeshPart"] = 1},
+            ["Glacial Belt"] = {["MeshPart"] = 1},
+            ["Gold Ring"] = {["MeshPart"] = 1},
+            ["Gorgon Talon"] = {["MeshPart"] = 1},
+            ["Green Balloon"] = {["Part"] = 1},
+            ["Gunpowder"] = {["MeshPart"] = 1},
+            ["Hardboiled Shell"] = {["MeshPart"] = 1},
+            ["Harmed Energy"] = {["MeshPart"] = 1},
+            ["Heart of Gold"] = {["MeshPart"] = 1},
+            ["Heart of Love"] = {["MeshPart"] = 1},
+            ["Highway Cloak"] = {["MeshPart"] = 1},
+            ["Hive Charm"] = {["MeshPart"] = 1},
+            ["Hoplite's Brace"] = {["MeshPart"] = 1},
+            ["Icy Tear"] = {["MeshPart"] = 1},
+            ["Idol of Solitude"] = {["MeshPart"] = 1},
+            ["Illustrious Charm"] = {["MeshPart"] = 1},
+            ["Iron Fist"] = {["MeshPart"] = 1},
+            ["Kai Blessing"] = {["Part"] = 1},
+            ["Kai Wraps"] = {["MeshPart"] = 1},
+            ["Keen Lens"] = {["MeshPart"] = 1},
+            ["Kendo Beads"] = {["MeshPart"] = 1},
+            ["Keris Charm"] = {["MeshPart"] = 1},
+            ["Knight Talisman"] = {["MeshPart"] = 1},
+            ["Kolis Charm"] = {["MeshPart"] = 1},
+            ["Lantern"] = {["Model"] = 1},
+            ["Lead Lasso"] = {["MeshPart"] = 1},
+            ["Lighthouse Charm"] = {["MeshPart"] = 1},
+            ["Lightning Rod"] = {["Part"] = 1},
+            ["Magic Token"] = {["MeshPart"] = 1},
+            ["Magnetic Oath"] = {["MeshPart"] = 1},
+            ["Malady Medal"] = {["MeshPart"] = 1},
+            ["Mana Cuff"] = {["MeshPart"] = 1},
+            ["Mana Dissonance"] = {["MeshPart"] = 1},
+            ["Mana Feather"] = {["MeshPart"] = 1},
+            ["Mana Flint"] = {["MeshPart"] = 1},
+            ["Mana Flux"] = {["MeshPart"] = 1},
+            ["Mana Harmonizer"] = {["MeshPart"] = 1},
+            ["Mana Heart"] = {["MeshPart"] = 1},
+            ["Mana Powder"] = {["MeshPart"] = 1},
+            ["Mana Squid"] = {["Part"] = 1},
+            ["Martial Kata"] = {["MeshPart"] = 1},
+            ["Mechanical Fishing Line"] = {["MeshPart"] = 1},
+            ["Megaton Pendant"] = {["MeshPart"] = 1},
+            ["Midas Bullets"] = {["MeshPart"] = 1},
+            ["Mini Squid"] = {["Part"] = 1},
+            ["Mini Urchin"] = {["MeshPart"] = 1},
+            ["Minion Merger"] = {["MeshPart"] = 1},
+            ["Mirror Shield"] = {["MeshPart"] = 1},
+            ["Mithril Bracelet"] = {["MeshPart"] = 1},
+            ["Mondo Ring"] = {["MeshPart"] = 1},
+            ["Monk Beads"] = {["MeshPart"] = 1},
+            ["Mysterious Charm"] = {["MeshPart"] = 1},
+            ["Nazar"] = {["MeshPart"] = 1},
+            ["Nerd Glasses"] = {["Part"] = 1},
+            ["Nimble Lens"] = {["MeshPart"] = 1},
+            ["Nimbus Pendant"] = {["MeshPart"] = 1},
+            ["Oni Fang"] = {["MeshPart"] = 1},
+            ["Order Cloak"] = {["Model"] = 1},
+            ["Outlaw Glasses"] = {["Part"] = 1},
+            ["Overflow Scalpel"] = {["MeshPart"] = 1},
+            ["Parry Manual"] = {["MeshPart"] = 1},
+            ["Payback Brace"] = {["MeshPart"] = 1},
+            ["Piercing Bullets"] = {["MeshPart"] = 1},
+            ["Pink Gel Cartridge"] = {["MeshPart"] = 1},
+            ["Pirate Bracelet"] = {["MeshPart"] = 1},
+            ["Pirate Earrings"] = {["MeshPart"] = 1},
+            ["Pistol Pop Pellets"] = {["MeshPart"] = 1},
+            ["Polarity Shield"] = {["MeshPart"] = 1},
+            ["Power Bracelet"] = {["MeshPart"] = 1},
+            ["Power Glove"] = {["MeshPart"] = 1},
+            ["Power Locket"] = {["MeshPart"] = 1},
+            ["Primal Seal"] = {["MeshPart"] = 1},
+            ["Pro's Glove"] = {["MeshPart"] = 1},
+            ["Pro's Ring"] = {["MeshPart"] = 1},
+            ["Pumpkaestus"] = {["UnionOperation"] = 1},
+            ["Purebloom Soapstone"] = {["MeshPart"] = 1},
+            ["Pureheart"] = {["MeshPart"] = 1},
+            ["Pushy Glove"] = {["MeshPart"] = 1},
+            ["Quick Powder"] = {["MeshPart"] = 1},
+            ["Quickloader"] = {["MeshPart"] = 1},
+            ["Rallying Warhorn"] = {["Model"] = 1},
+            ["Ranger Emblem"] = {["MeshPart"] = 1},
+            ["Red Aglet"] = {["MeshPart"] = 1},
+            ["Red Needle Talisman"] = {["MeshPart"] = 1},
+            ["Repugnant Lure"] = {["MeshPart"] = 1},
+            ["Resonant Amulet"] = {["MeshPart"] = 1},
+            ["Retaliatory Quiver"] = {["MeshPart"] = 1},
+            ["Rotten Trowel"] = {["MeshPart"] = 1},
+            ["Royal Amulet"] = {["MeshPart"] = 1},
+            ["Royal Antenna"] = {["MeshPart"] = 1},
+            ["Rubber Band"] = {["MeshPart"] = 1},
+            ["Ruby Pendant"] = {["MeshPart"] = 1},
+            ["Runner Boots"] = {["MeshPart"] = 1},
+            ["Rusty Spoon"] = {["MeshPart"] = 1},
+            ["Sacred Stone"] = {["MeshPart"] = 1},
+            ["Sandpod Antenna"] = {["MeshPart"] = 1},
+            ["Sanguine Ring"] = {["MeshPart"] = 1},
+            ["Scented Necklace"] = {["MeshPart"] = 1},
+            ["Scrap Shield"] = {["MeshPart"] = 1},
+            ["Scrounger Gloves"] = {["MeshPart"] = 1},
+            ["Sea Breeze Amulet"] = {["MeshPart"] = 1},
+            ["Shades"] = {["Part"] = 1},
+            ["Sharktooth Necklace"] = {["MeshPart"] = 1},
+            ["Shiver Stone"] = {["MeshPart"] = 1},
+            ["Shock Bullets"] = {["MeshPart"] = 1},
+            ["Shutter Shades"] = {["Part"] = 1},
+            ["Sick Tricks Sash"] = {["MeshPart"] = 1},
+            ["Sidearm"] = {["MeshPart"] = 1},
+            ["Silent Powder"] = {["MeshPart"] = 1},
+            ["Silver Bullets"] = {["MeshPart"] = 1},
+            ["Silver Ring"] = {["MeshPart"] = 1},
+            ["Smoke Bomb"] = {["MeshPart"] = 1},
+            ["Sneaky Bandana"] = {["Part"] = 1},
+            ["Sniper Lens"] = {["MeshPart"] = 1},
+            ["Sniper Scope"] = {["MeshPart"] = 1},
+            ["Snowstep Boots"] = {["MeshPart"] = 1},
+            ["Soul Fragment"] = {["Part"] = 1},
+            ["Spark Scale"] = {["MeshPart"] = 1},
+            ["Spore Essence"] = {["Part"] = 1},
+            ["Spritely Rose"] = {["MeshPart"] = 1},
+            ["Stained Glass Shield"] = {["MeshPart"] = 1},
+            ["Stalwart Whetstone"] = {["MeshPart"] = 1},
+            ["Stilts"] = {["Part"] = 1},
+            ["Stoic Bowstring"] = {["MeshPart"] = 1},
+            ["Storm Boots"] = {["MeshPart"] = 1},
+            ["Strike Bracelet"] = {["MeshPart"] = 1},
+            ["Summon Flint"] = {["MeshPart"] = 1},
+            ["Sun Medallion"] = {["MeshPart"] = 1},
+            ["Super Runner Boots"] = {["Part"] = 1},
+            ["Supercritical Battery"] = {["MeshPart"] = 1},
+            ["Swarm Ring"] = {["MeshPart"] = 1},
+            ["Switchback Charm"] = {["MeshPart"] = 1},
+            ["Tectonic Trudged Treads"] = {["MeshPart"] = 1},
+            ["Thief Earrings"] = {["MeshPart"] = 1},
+            ["Thief King Cloak"] = {["MeshPart"] = 1},
+            ["Thief Pendant"] = {["MeshPart"] = 1},
+            ["Thorn Ring"] = {["MeshPart"] = 1},
+            ["Titan Brace"] = {["MeshPart"] = 1},
+            ["Trenchcoat"] = {["Part"] = 1},
+            ["Triage Band"] = {["MeshPart"] = 1},
+            ["Twisted Technique"] = {["Part"] = 1},
+            ["Unharmed Energy"] = {["MeshPart"] = 1},
+            ["Venom Bullets"] = {["MeshPart"] = 1},
+            ["Vim Kit"] = {["MeshPart"] = 1},
+            ["Viper Fang"] = {["MeshPart"] = 1},
+            ["Vision Goggles"] = {["Part"] = 1},
+            ["Voiceless Mask"] = {["Model"] = 1},
+            ["Volatile Oil"] = {["MeshPart"] = 1},
+            ["Vord Wraps"] = {["Part"] = 1},
+            ["Warrior Brace"] = {["MeshPart"] = 1},
+            ["Warrior Emblem"] = {["MeshPart"] = 1},
+            ["Wayward Chime"] = {["MeshPart"] = 1},
+            ["Weak Armor Wax"] = {["MeshPart"] = 1},
+            ["Wicker Wreath"] = {["MeshPart"] = 1},
+            ["Windman's Cloak"] = {["Model"] = 1},
+            ["Winter Scarf"] = {["Part"] = 1},
+            ["Wise Eyeglass"] = {["MeshPart"] = 1},
+            ["Wooden Caestus"] = {["MeshPart"] = 1},
+            ["Workshop Quiver"] = {["MeshPart"] = 1},
+            ["Yellow Aglet"] = {["MeshPart"] = 1},
+        },
+    },
+    ["Armors"] = {
+        path = "ReplicatedStorage.Armors",
+        entries = {
+            ["Archer"] = {["Folder"] = 1},
+            ["Artillery Officer"] = {["Folder"] = 1},
+            ["Assassin"] = {["Folder"] = 1},
+            ["Bandit"] = {["Folder"] = 1},
+            ["Blue Toga"] = {["Folder"] = 1},
+            ["Boiler"] = {["Folder"] = 1},
+            ["Butler"] = {["Folder"] = 1},
+            ["Cardinal"] = {["Folder"] = 1},
+            ["Chaos Cultist"] = {["Folder"] = 1},
+            ["Clerick Robes"] = {["Folder"] = 1},
+            ["Clever"] = {["Folder"] = 1},
+            ["Copper Mech"] = {["Folder"] = 1},
+            ["Default"] = {["Folder"] = 1},
+            ["Definite Article"] = {["Folder"] = 1},
+            ["Diver"] = {["Folder"] = 1},
+            ["Elite Knight"] = {["Folder"] = 1},
+            ["Ephemeral"] = {["Folder"] = 1},
+            ["Expert"] = {["Folder"] = 1},
+            ["Familiar Clothes"] = {["Folder"] = 1},
+            ["Fight Knight"] = {["Folder"] = 1},
+            ["Flame Mage"] = {["Folder"] = 1},
+            ["Frost Coat"] = {["Folder"] = 1},
+            ["Green Toga"] = {["Folder"] = 1},
+            ["Gunslinger"] = {["Folder"] = 1},
+            ["Husk"] = {["Folder"] = 1},
+            ["Kai Warrior"] = {["Folder"] = 1},
+            ["Kiramisu Robes"] = {["Folder"] = 1},
+            ["Knight"] = {["Folder"] = 1},
+            ["Leather Mage"] = {["Folder"] = 1},
+            ["Leather Ranger"] = {["Folder"] = 1},
+            ["Liar"] = {["Folder"] = 1},
+            ["Malachite Knight"] = {["Folder"] = 1},
+            ["Maliketh"] = {["Folder"] = 1},
+            ["Martial Kai Gi"] = {["Folder"] = 1},
+            ["Mercenary"] = {["Folder"] = 1},
+            ["Mime"] = {["Folder"] = 1},
+            ["Muk Ranger"] = {["Folder"] = 1},
+            ["Nice"] = {["Folder"] = 1},
+            ["Night Count"] = {["Folder"] = 1},
+            ["Overseer"] = {["Folder"] = 1},
+            ["Patchwork"] = {["Folder"] = 1},
+            ["Pirate Captain"] = {["Folder"] = 1},
+            ["Pit Fighter"] = {["Folder"] = 1},
+            ["Prophet"] = {["Folder"] = 1},
+            ["Pumpkin Costume"] = {["Folder"] = 1},
+            ["Ragged"] = {["Folder"] = 1},
+            ["Recital"] = {["Folder"] = 1},
+            ["Red Mist"] = {["Folder"] = 1},
+            ["Red Toga"] = {["Folder"] = 1},
+            ["Rockwondo Robes"] = {["Folder"] = 1},
+            ["Rogue"] = {["Folder"] = 1},
+            ["Sailor"] = {["Folder"] = 1},
+            ["Scarecrow"] = {["Folder"] = 1},
+            ["Shadow"] = {["Folder"] = 1},
+            ["Showstopper"] = {["Folder"] = 1},
+            ["Smart"] = {["Folder"] = 1},
+            ["Smart2"] = {["Folder"] = 1},
+            ["Snow Wanderer"] = {["Folder"] = 1},
+            ["Sorrow"] = {["Folder"] = 1},
+            ["Suit"] = {["Folder"] = 1},
+            ["Sunbreaker"] = {["Folder"] = 1},
+            ["Thief"] = {["Folder"] = 1},
+            ["Trashcan"] = {["Folder"] = 1},
+            ["Tuxedo"] = {["Folder"] = 1},
+            ["Unfinished Tapestry"] = {["Folder"] = 1},
+            ["Viking"] = {["Folder"] = 1},
+            ["Viridian Brawler"] = {["Folder"] = 1},
+            ["Wanderer"] = {["Folder"] = 1},
+            ["Witch"] = {["Folder"] = 1},
+            ["Workshop"] = {["Folder"] = 1},
+        },
+    },
+    ["Helmets"] = {
+        path = "ReplicatedStorage.Helmets",
+        entries = {
+            ["Angler Hat"] = {["Accessory"] = 1},
+            ["Applehead"] = {["Accessory"] = 1},
+            ["Archer Hat"] = {["Accessory"] = 1},
+            ["Archmage Cap"] = {["Hat"] = 1},
+            ["Artist's Mandorla"] = {["Accessory"] = 1},
+            ["Badb's Fez"] = {["Accessory"] = 1},
+            ["Baghead"] = {["Accessory"] = 1},
+            ["Bandana"] = {["Accessory"] = 1},
+            ["Bell Saint's Mask"] = {["Accessory"] = 1},
+            ["Beret"] = {["Accessory"] = 1},
+            ["Braincoral Visage"] = {["Accessory"] = 1},
+            ["Carnival Cap"] = {["Accessory"] = 1},
+            ["Charred Helmet"] = {["Accessory"] = 1},
+            ["Chef Hat"] = {["Accessory"] = 1},
+            ["Clerick Hat"] = {["Accessory"] = 1},
+            ["Clockhead"] = {["Accessory"] = 1},
+            ["Coppervision"] = {["Accessory"] = 1},
+            ["Cowboy Hat"] = {["Accessory"] = 1},
+            ["Cuphead"] = {["Accessory"] = 1},
+            ["Dante"] = {["Accessory"] = 1},
+            ["Desert King Helmet"] = {["Accessory"] = 1},
+            ["Diver Hood"] = {["Hat"] = 1},
+            ["Diving Helmet"] = {["Hat"] = 1},
+            ["Doubt"] = {["Accessory"] = 1},
+            ["Durag"] = {["Hat"] = 1},
+            ["Ean Headdress"] = {["Accessory"] = 1},
+            ["Elite Helmet"] = {["Accessory"] = 1},
+            ["Empyrean Helmet"] = {["Accessory"] = 1},
+            ["Fallman's Mask"] = {["Accessory"] = 1},
+            ["Familiar Hair"] = {["Accessory"] = 1},
+            ["Fedora"] = {["Accessory"] = 1},
+            ["Firewall Guardian"] = {["Accessory"] = 1},
+            ["Frost Knight Helm"] = {["Accessory"] = 1},
+            ["Golden Knight Helmet"] = {["Hat"] = 1},
+            ["Harrowing Marrow"] = {["Accessory"] = 1},
+            ["Head of the Democan"] = {["Accessory"] = 1},
+            ["Horned Helmet"] = {["Accessory"] = 1},
+            ["Ice Crown"] = {["Accessory"] = 1},
+            ["Indicator"] = {["Accessory"] = 1},
+            ["Jester Cap"] = {["Accessory"] = 1},
+            ["Jolly Hat"] = {["Accessory"] = 1},
+            ["Knight Helmet"] = {["Hat"] = 1},
+            ["Leather Wizard Hat"] = {["Accessory"] = 1},
+            ["Legend's Cauldron"] = {["Accessory"] = 1},
+            ["Lightless Cavalier"] = {["Accessory"] = 1},
+            ["Magic Fire Cap"] = {["Accessory"] = 1},
+            ["Malachite Mantle"] = {["Accessory"] = 1},
+            ["Maliketh Helmet"] = {["Accessory"] = 1},
+            ["Martial Headband"] = {["Accessory"] = 1},
+            ["Mining Helmet"] = {["Accessory"] = 1},
+            ["Mithril Viking Helmet"] = {["Accessory"] = 1},
+            ["Muk Chrysalid"] = {["Accessory"] = 1},
+            ["Mummy Wraps"] = {["Accessory"] = 1},
+            ["Mushroom Cap"] = {["Accessory"] = 1},
+            ["Night Cap"] = {["Accessory"] = 1},
+            ["Ninja Mask"] = {["Accessory"] = 1},
+            ["Oval Lostmask"] = {["Accessory"] = 1},
+            ["Overseer Mask"] = {["Accessory"] = 1},
+            ["Party Hat"] = {["Accessory"] = 1},
+            ["Pawn"] = {["Accessory"] = 1},
+            ["Pigmask"] = {["Accessory"] = 1},
+            ["Pilgrim Hat"] = {["Accessory"] = 1},
+            ["Pirate Hat"] = {["Accessory"] = 1},
+            ["Pooch Hat"] = {["Accessory"] = 1},
+            ["Prism Crown"] = {["Accessory"] = 1},
+            ["Pumpkinhead"] = {["Accessory"] = 1},
+            ["Red Fish Mosaic"] = {["Accessory"] = 1},
+            ["Rogue Hood"] = {["Accessory"] = 1},
+            ["Royal Crown"] = {["Accessory"] = 1},
+            ["Sailor Hat"] = {["Accessory"] = 1},
+            ["Sand Warrior"] = {["Accessory"] = 1},
+            ["Sandpod Crown"] = {["Accessory"] = 1},
+            ["Sandpod Helmet"] = {["Accessory"] = 1},
+            ["Scarecrow Hat"] = {["Accessory"] = 1},
+            ["Slimehead"] = {["Accessory"] = 1},
+            ["Snow Mask"] = {["Accessory"] = 1},
+            ["Snow Wanderer Hood"] = {["Accessory"] = 1},
+            ["Straw Hat"] = {["Accessory"] = 1},
+            ["Teapot"] = {["Accessory"] = 1},
+            ["Tektite Helmet"] = {["Accessory"] = 1},
+            ["The Bulwark"] = {["Accessory"] = 1},
+            ["Thief Crown"] = {["Accessory"] = 1},
+            ["Top Hat"] = {["Accessory"] = 1},
+            ["Traffic Cone"] = {["Hat"] = 1},
+            ["Trash Lid"] = {["Accessory"] = 1},
+            ["Treepiece"] = {["Accessory"] = 1},
+            ["Triangle Lostmask"] = {["Accessory"] = 1},
+            ["Tuba"] = {["Accessory"] = 1},
+            ["Verdant Hood"] = {["Accessory"] = 1},
+            ["Viking Helmet"] = {["Hat"] = 1},
+            ["Warrior's Crown"] = {["Accessory"] = 1},
+            ["Whirlphones"] = {["Accessory"] = 1},
+            ["Witch Hat"] = {["Accessory"] = 1},
+        },
+    },
+    ["Materials"] = {
+        path = "ReplicatedStorage.Materials",
+        entries = {
+            ["Abyssal Marrow"] = {["MeshPart"] = 1},
+            ["Alga Trout"] = {["MeshPart"] = 1},
+            ["Ancient Gear"] = {["MeshPart"] = 1},
+            ["Anglerfish"] = {["MeshPart"] = 1},
+            ["Apple"] = {["Part"] = 1},
+            ["Arcane Essence"] = {["MeshPart"] = 1},
+            ["Arch Energy"] = {["MeshPart"] = 1},
+            ["Arctic Tuna"] = {["MeshPart"] = 1},
+            ["Blabbermouth"] = {["MeshPart"] = 1},
+            ["Black Amber Shard"] = {["MeshPart"] = 1},
+            ["Black Pearl"] = {["MeshPart"] = 1},
+            ["Black Slime"] = {["MeshPart"] = 1},
+            ["Blood Gem"] = {["MeshPart"] = 1},
+            ["Blue Berry"] = {["Part"] = 1},
+            ["Blue Keycard"] = {["MeshPart"] = 1},
+            ["Blue Slime"] = {["MeshPart"] = 1},
+            ["Brass"] = {["Part"] = 1},
+            ["Breakfast Teabag"] = {["MeshPart"] = 1},
+            ["Broken Lever Piece"] = {["Part"] = 1},
+            ["Bronze"] = {["Part"] = 1},
+            ["Bud Carapace"] = {["MeshPart"] = 1},
+            ["Candy"] = {["MeshPart"] = 1},
+            ["Cannoned Salmon"] = {["MeshPart"] = 1},
+            ["Catacombs Key"] = {["MeshPart"] = 1},
+            ["Catfish"] = {["MeshPart"] = 1},
+            ["Chaos Essence"] = {["MeshPart"] = 1},
+            ["Charm Gem"] = {["MeshPart"] = 1},
+            ["Cheese Coin"] = {["MeshPart"] = 1},
+            ["Choccy Bean"] = {["Part"] = 1},
+            ["Chromite"] = {["Part"] = 1},
+            ["Ciel Dust"] = {["MeshPart"] = 1},
+            ["Cloth"] = {["Part"] = 1},
+            ["Coconut"] = {["Part"] = 1},
+            ["Coiled Hokra"] = {["MeshPart"] = 1},
+            ["Converging Shards"] = {["MeshPart"] = 1},
+            ["Copper"] = {["Part"] = 1},
+            ["Cosmic Calf"] = {["MeshPart"] = 1},
+            ["Cube"] = {["Part"] = 1},
+            ["Daedalus Chip"] = {["MeshPart"] = 1},
+            ["Dark Gem"] = {["MeshPart"] = 1},
+            ["Darksteel"] = {["Part"] = 1},
+            ["Deepwell Jellyfish"] = {["MeshPart"] = 1},
+            ["Demetal"] = {["Part"] = 1},
+            ["Diamond"] = {["Part"] = 1},
+            ["Eangran Feather"] = {["MeshPart"] = 1},
+            ["Earthen Rites"] = {["MeshPart"] = 1},
+            ["Emerald"] = {["Part"] = 1},
+            ["Entropy Needle"] = {["MeshPart"] = 1},
+            ["Explosive Gem"] = {["MeshPart"] = 1},
+            ["Fire Gem"] = {["MeshPart"] = 1},
+            ["Flounder"] = {["MeshPart"] = 1},
+            ["Foul Patch"] = {["MeshPart"] = 1},
+            ["Fringemetal"] = {["Part"] = 1},
+            ["Frost Gem"] = {["MeshPart"] = 1},
+            ["Frozen Fish"] = {["MeshPart"] = 1},
+            ["Garden Jellyfish"] = {["MeshPart"] = 1},
+            ["Gelatinous Sludge"] = {["MeshPart"] = 1},
+            ["Gemini Eye"] = {["MeshPart"] = 1},
+            ["Glacial Spine"] = {["MeshPart"] = 1},
+            ["Gold Dust"] = {["MeshPart"] = 1},
+            ["Grease Glob"] = {["MeshPart"] = 1},
+            ["Great Redfeather"] = {["MeshPart"] = 1},
+            ["Green Keycard"] = {["MeshPart"] = 1},
+            ["Green Slime"] = {["MeshPart"] = 1},
+            ["Green Teabag"] = {["MeshPart"] = 1},
+            ["Hallowed Silver"] = {["MeshPart"] = 1},
+            ["Holographic Schematics"] = {["MeshPart"] = 1},
+            ["Hysteria Lump"] = {["MeshPart"] = 1},
+            ["Icarus Chip"] = {["MeshPart"] = 1},
+            ["Iridescent Shard"] = {["MeshPart"] = 1},
+            ["Iron"] = {["Part"] = 1},
+            ["Iron Coin"] = {["MeshPart"] = 1},
+            ["Jewelfish"] = {["MeshPart"] = 1},
+            ["Koi"] = {["MeshPart"] = 1},
+            ["Lance Fragment"] = {["MeshPart"] = 1},
+            ["Legion Key"] = {["MeshPart"] = 1},
+            ["Lemon"] = {["UnionOperation"] = 1},
+            ["Lifesalt"] = {["Part"] = 1},
+            ["Light Gem"] = {["MeshPart"] = 1},
+            ["Lightning Gem"] = {["MeshPart"] = 1},
+            ["Lilicod"] = {["MeshPart"] = 1},
+            ["Lime"] = {["UnionOperation"] = 1},
+            ["Lingering Reagent"] = {["MeshPart"] = 1},
+            ["Lionworm Hide"] = {["MeshPart"] = 1},
+            ["Lost Wax"] = {["MeshPart"] = 1},
+            ["Luan Reed"] = {["MeshPart"] = 1},
+            ["Magma Scale"] = {["MeshPart"] = 1},
+            ["Magma Slime"] = {["MeshPart"] = 1},
+            ["Magnetic Eye"] = {["MeshPart"] = 1},
+            ["Malachite"] = {["Part"] = 1},
+            ["Member's Keycard"] = {["MeshPart"] = 1},
+            ["Millennium Module"] = {["MeshPart"] = 1},
+            ["Mimic Wax"] = {["MeshPart"] = 1},
+            ["Mithril"] = {["Part"] = 1},
+            ["Mudfish"] = {["MeshPart"] = 1},
+            ["Muk Chitin"] = {["MeshPart"] = 1},
+            ["Murk Tusk"] = {["MeshPart"] = 1},
+            ["Muted Tulip"] = {["MeshPart"] = 1},
+            ["Novacrystal"] = {["Part"] = 1},
+            ["Onyx"] = {["Part"] = 1},
+            ["Orange"] = {["Part"] = 1},
+            ["Oyster"] = {["MeshPart"] = 1},
+            ["Painted Carp"] = {["MeshPart"] = 1},
+            ["Paper Scrap"] = {["MeshPart"] = 1},
+            ["Pearl"] = {["MeshPart"] = 1},
+            ["Pebble Core"] = {["MeshPart"] = 1},
+            ["Pink Ship Lure"] = {["Part"] = 1},
+            ["Pink Slime"] = {["MeshPart"] = 1},
+            ["Plum"] = {["Part"] = 1},
+            ["Polar Fur"] = {["Part"] = 1},
+            ["Poseidi"] = {["MeshPart"] = 1},
+            ["Prairie Rose"] = {["MeshPart"] = 1},
+            ["Pufferfish"] = {["MeshPart"] = 1},
+            ["Pure Essence"] = {["MeshPart"] = 1},
+            ["Purebloom"] = {["MeshPart"] = 1},
+            ["Radiant Trout"] = {["MeshPart"] = 1},
+            ["Rage Berry"] = {["Part"] = 1},
+            ["Raspberry"] = {["Part"] = 1},
+            ["Rat Token"] = {["MeshPart"] = 1},
+            ["Raw Meat"] = {["MeshPart"] = 1},
+            ["Red Berry"] = {["Part"] = 1},
+            ["Red Keycard"] = {["MeshPart"] = 1},
+            ["Rockolio"] = {["MeshPart"] = 1},
+            ["Ruby"] = {["Part"] = 1},
+            ["Rusty Key"] = {["MeshPart"] = 1},
+            ["Salmon"] = {["MeshPart"] = 1},
+            ["Salt Eel"] = {["MeshPart"] = 1},
+            ["Sand Sac"] = {["MeshPart"] = 1},
+            ["Sapphire"] = {["Part"] = 1},
+            ["Scrap Metal"] = {["Part"] = 1},
+            ["Sea Bass"] = {["MeshPart"] = 1},
+            ["Secret Spore"] = {["Part"] = 1},
+            ["Sewer Cheese"] = {["MeshPart"] = 1},
+            ["Ship Cannon"] = {["Part"] = 1},
+            ["Ship Propeller"] = {["Part"] = 1},
+            ["Ship Thruster"] = {["Part"] = 1},
+            ["Shrimp"] = {["MeshPart"] = 1},
+            ["Silver"] = {["Part"] = 1},
+            ["Sinister Fruit"] = {["Part"] = 1},
+            ["Sky Mark"] = {["MeshPart"] = 1},
+            ["Spectral Essence"] = {["MeshPart"] = 1},
+            ["Speeding Ticket"] = {["MeshPart"] = 1},
+            ["Splash Powder"] = {["MeshPart"] = 1},
+            ["Squid"] = {["MeshPart"] = 1},
+            ["Starfish"] = {["MeshPart"] = 1},
+            ["Starshore Schematics"] = {["MeshPart"] = 1},
+            ["Starswept Treasure"] = {["MeshPart"] = 1},
+            ["Steeped Scale"] = {["MeshPart"] = 1},
+            ["Stone"] = {["Part"] = 1},
+            ["Stoneflower"] = {["MeshPart"] = 1},
+            ["Storm Chitin"] = {["MeshPart"] = 1},
+            ["Straw"] = {["Part"] = 1},
+            ["Sugar"] = {["MeshPart"] = 1},
+            ["Sulfur"] = {["Part"] = 1},
+            ["Sunbell"] = {["MeshPart"] = 1},
+            ["Sunken Tapestry"] = {["MeshPart"] = 1},
+            ["Swamp Apple"] = {["Part"] = 1},
+            ["Tangerini Larynx"] = {["MeshPart"] = 1},
+            ["The Bradan"] = {["MeshPart"] = 1},
+            ["Thornking"] = {["MeshPart"] = 1},
+            ["Tin"] = {["Part"] = 1},
+            ["Titanium"] = {["Part"] = 1},
+            ["Unrefined Tektite"] = {["MeshPart"] = 1},
+            ["Venom Gland"] = {["MeshPart"] = 1},
+            ["Viking Horn Fragment"] = {["Part"] = 1},
+            ["Warped Steel"] = {["MeshPart"] = 1},
+            ["Whirlrubber"] = {["Part"] = 1},
+            ["Wood"] = {["Part"] = 1},
+            ["Yellow Jelly"] = {["MeshPart"] = 1},
+            ["Yoke"] = {["MeshPart"] = 1},
+            ["Zinc"] = {["Part"] = 1},
+        },
+    },
+    ["Tools"] = {
+        path = "ReplicatedStorage.Tools",
+        entries = {
+            [".50 Cal"] = {["Tool"] = 1},
+            ["A Very Old Sword"] = {["Tool"] = 1},
+            ["Acrid Longbow"] = {["Tool"] = 1},
+            ["Advanced Rod"] = {["Tool"] = 1},
+            ["Air Gun"] = {["Tool"] = 1},
+            ["Anchor"] = {["Tool"] = 1},
+            ["Another Gunner"] = {["Tool"] = 1},
+            ["Arcane Musket"] = {["Tool"] = 1},
+            ["Archaxe"] = {["Tool"] = 1},
+            ["Ardorblade"] = {["Tool"] = 1},
+            ["Avenger Axe"] = {["Tool"] = 1},
+            ["Azure Pinwheel"] = {["Tool"] = 1},
+            ["Azure Rocket"] = {["Tool"] = 1},
+            ["Bag of Gems"] = {["Tool"] = 1},
+            ["Banjo"] = {["Tool"] = 1},
+            ["Bear Flute"] = {["Tool"] = 1},
+            ["Bear Vuvuzela"] = {["Tool"] = 1},
+            ["Bell Saint's Chime"] = {["Tool"] = 1},
+            ["Berried Cleaver"] = {["Tool"] = 1},
+            ["Bigfish Gauntlet"] = {["Tool"] = 1},
+            ["Black Blade"] = {["Tool"] = 1},
+            ["Black Ice"] = {["Tool"] = 1},
+            ["Black Stiletto"] = {["Tool"] = 1},
+            ["Blacksword"] = {["Tool"] = 1},
+            ["Blade of Pilgrammed"] = {["Tool"] = 1},
+            ["Blaster"] = {["Tool"] = 1},
+            ["Blizzard Greataxe"] = {["Tool"] = 1},
+            ["Blizzard Greatbow"] = {["Tool"] = 1},
+            ["Blood Claw"] = {["Tool"] = 1},
+            ["Blood Vial"] = {["Tool"] = 1},
+            ["Bloodtwin"] = {["Tool"] = 1},
+            ["Blowpipe"] = {["Tool"] = 1},
+            ["Blunderbuss"] = {["Tool"] = 1},
+            ["Bone Claws"] = {["Tool"] = 1},
+            ["Bosca"] = {["Tool"] = 1},
+            ["Boulder Beholder"] = {["Tool"] = 1},
+            ["Boulderblades"] = {["Tool"] = 1},
+            ["Brain Barrier"] = {["Tool"] = 1},
+            ["Brain Brawl"] = {["Tool"] = 1},
+            ["Brass Bow"] = {["Tool"] = 1},
+            ["Broken Greatsword"] = {["Tool"] = 1},
+            ["Bronze Greatsword"] = {["Tool"] = 1},
+            ["Bronze Pickaxe"] = {["Tool"] = 1},
+            ["Bronze Sword"] = {["Tool"] = 1},
+            ["Bundle of Faux Wax"] = {["Tool"] = 1},
+            ["Bundle of Tempered Calx"] = {["Tool"] = 1},
+            ["Burger Basher"] = {["Tool"] = 1},
+            ["Buster Sword"] = {["Tool"] = 1},
+            ["Cannon"] = {["Tool"] = 1},
+            ["Captain's Whistle"] = {["Tool"] = 1},
+            ["Catatome"] = {["Tool"] = 1},
+            ["Ceremonial Greatblade"] = {["Tool"] = 1},
+            ["Champion's Bow"] = {["Tool"] = 1},
+            ["Champion's Gladius"] = {["Tool"] = 1},
+            ["Chaos Recorder"] = {["Tool"] = 1},
+            ["Chromatic Greatsword"] = {["Tool"] = 1},
+            ["Clerick Tome"] = {["Tool"] = 1},
+            ["Clever Tome"] = {["Tool"] = 1},
+            ["Coffinhilt"] = {["Tool"] = 1},
+            ["Coffinlock"] = {["Tool"] = 1},
+            ["Compass"] = {["Tool"] = 1},
+            ["Cool Wrench"] = {["Tool"] = 1},
+            ["Copper Crystal"] = {["Tool"] = 1},
+            ["Crabhand"] = {["Tool"] = 1},
+            ["Creepy Claw"] = {["Tool"] = 1},
+            ["Crossbow"] = {["Tool"] = 1},
+            ["Crude Club"] = {["Tool"] = 1},
+            ["Crystalspine"] = {["Tool"] = 1},
+            ["Curse Stone"] = {["Tool"] = 1},
+            ["Cutlass"] = {["Tool"] = 1},
+            ["Daedalus Shot"] = {["Tool"] = 1},
+            ["Decaying Eclipse"] = {["Tool"] = 1},
+            ["Deep Sea Tome"] = {["Tool"] = 1},
+            ["Demetal Greatbow"] = {["Tool"] = 1},
+            ["Demetal Maul"] = {["Tool"] = 1},
+            ["Demetal Sword"] = {["Tool"] = 1},
+            ["Demetal Wand"] = {["Tool"] = 1},
+            ["Don Pampura"] = {["Tool"] = 1},
+            ["Dreamdust Flask"] = {["Tool"] = 1},
+            ["Dual Bosca"] = {["Tool"] = 1},
+            ["Dune Offering"] = {["Tool"] = 1},
+            ["EGGMG"] = {["Tool"] = 1},
+            ["Egg"] = {["Tool"] = 1},
+            ["Egg of Pain"] = {["Tool"] = 1},
+            ["Egrek Fire"] = {["Tool"] = 1},
+            ["Electrofork"] = {["Tool"] = 1},
+            ["Electrolute"] = {["Tool"] = 1},
+            ["Elf Blade"] = {["Tool"] = 1},
+            ["Elite Chime"] = {["Tool"] = 1},
+            ["Elite Greatshield"] = {["Tool"] = 1},
+            ["Empyrean Maul"] = {["Tool"] = 1},
+            ["Eventide"] = {["Tool"] = 1},
+            ["Evil Needle"] = {["Tool"] = 1},
+            ["Executioner's Greatsword"] = {["Tool"] = 1},
+            ["Eye Vuvuzela"] = {["Tool"] = 1},
+            ["Feral Scimitar"] = {["Tool"] = 1},
+            ["Fishing Rod"] = {["Tool"] = 1},
+            ["Flamebrand"] = {["Tool"] = 1},
+            ["Flintlock"] = {["Tool"] = 1},
+            ["Fringemetal Battleaxe"] = {["Tool"] = 1},
+            ["Funky Driftlander"] = {["Tool"] = 1},
+            ["Gemini Blade"] = {["Tool"] = 1},
+            ["Gemstone Pickaxe"] = {["Tool"] = 1},
+            ["Gilbert"] = {["Tool"] = 1},
+            ["Gilded Greatsword"] = {["Tool"] = 1},
+            ["Glider"] = {["Tool"] = 1},
+            ["Glubber"] = {["Tool"] = 1},
+            ["Glue Mittens"] = {["Tool"] = 1},
+            ["Golden Age"] = {["Tool"] = 1},
+            ["Grand Prix"] = {["Tool"] = 1},
+            ["Graphite Lance"] = {["Tool"] = 1},
+            ["Gravetree"] = {["Tool"] = 1},
+            ["Green Gloves"] = {["Tool"] = 1},
+            ["Guiding Diamond"] = {["Tool"] = 1},
+            ["Halberd"] = {["Tool"] = 1},
+            ["Handy Hammer"] = {["Tool"] = 1},
+            ["Harpoon"] = {["Tool"] = 1},
+            ["Haunted Scythe"] = {["Tool"] = 1},
+            ["Icaro Wing"] = {["Tool"] = 1},
+            ["Icedagger"] = {["Tool"] = 1},
+            ["Icicle"] = {["Tool"] = 1},
+            ["Icicle Rod"] = {["Tool"] = 1},
+            ["Icy Flute"] = {["Tool"] = 1},
+            ["Infested Spear"] = {["Tool"] = 1},
+            ["Iron Battleaxe"] = {["Tool"] = 1},
+            ["Iron Bow"] = {["Tool"] = 1},
+            ["Iron Dagger"] = {["Tool"] = 1},
+            ["Iron Greatsword"] = {["Tool"] = 1},
+            ["Iron Pickaxe"] = {["Tool"] = 1},
+            ["Iron Spear"] = {["Tool"] = 1},
+            ["Iron Sword"] = {["Tool"] = 1},
+            ["Ithaca"] = {["Tool"] = 1},
+            ["Kai Fist"] = {["Tool"] = 1},
+            ["Kaismith Hammer"] = {["Tool"] = 1},
+            ["Kitchen Knife"] = {["Tool"] = 1},
+            ["Knight's Glaive"] = {["Tool"] = 1},
+            ["Kod Kendo"] = {["Tool"] = 1},
+            ["Ladle"] = {["Tool"] = 1},
+            ["Laser Rapier"] = {["Tool"] = 1},
+            ["Lemonade"] = {["Tool"] = 1},
+            ["Little Feather"] = {["Tool"] = 1},
+            ["Lorcan's Invitation"] = {["Tool"] = 1},
+            ["Lostmasks"] = {["Tool"] = 1},
+            ["Lunar Phase"] = {["Tool"] = 1},
+            ["Lute"] = {["Tool"] = 1},
+            ["Machine Gun 2"] = {["Tool"] = 1},
+            ["Magic Branch"] = {["Tool"] = 1},
+            ["Magic Clipboard"] = {["Tool"] = 1},
+            ["Magma Shackles"] = {["Tool"] = 1},
+            ["Magma Shotgun"] = {["Tool"] = 1},
+            ["Magnetic Pickaxe"] = {["Tool"] = 1},
+            ["Maimed Cudgel"] = {["Tool"] = 1},
+            ["Malachite Buster"] = {["Tool"] = 1},
+            ["Mana Blade"] = {["Tool"] = 1},
+            ["Megaton Maul"] = {["Tool"] = 1},
+            ["Mephisosceles"] = {["Tool"] = 1},
+            ["Metacrab Termina"] = {["Tool"] = 1},
+            ["Meteor Buster"] = {["Tool"] = 1},
+            ["Millennium Cannon"] = {["Tool"] = 1},
+            ["Millennium Saw"] = {["Tool"] = 1},
+            ["Minigun"] = {["Tool"] = 1},
+            ["Mithril Bow"] = {["Tool"] = 1},
+            ["Mithril Spear"] = {["Tool"] = 1},
+            ["Mithril Sword"] = {["Tool"] = 1},
+            ["Mithril Wand"] = {["Tool"] = 1},
+            ["Mor Teslabow"] = {["Tool"] = 1},
+            ["Mortal Blade"] = {["Tool"] = 1},
+            ["Museum Brochure"] = {["Tool"] = 1},
+            ["Musket"] = {["Tool"] = 1},
+            ["Nagakiba"] = {["Tool"] = 1},
+            ["Nightshard"] = {["Tool"] = 1},
+            ["Normal Claw"] = {["Tool"] = 1},
+            ["Normal Crystal"] = {["Tool"] = 1},
+            ["North Star"] = {["Tool"] = 1},
+            ["Nos Dywyll"] = {["Tool"] = 1},
+            ["Noxious Mortar"] = {["Tool"] = 1},
+            ["Old Pickaxe"] = {["Tool"] = 1},
+            ["Old Sword"] = {["Tool"] = 1},
+            ["Owl Lyre"] = {["Tool"] = 1},
+            ["Owl Thorn"] = {["Tool"] = 1},
+            ["Owl's Straight Sword"] = {["Tool"] = 1},
+            ["Owl's Tanto"] = {["Tool"] = 1},
+            ["Oxide Bloom"] = {["Tool"] = 1},
+            ["Oxide Longsword"] = {["Tool"] = 1},
+            ["Peluche"] = {["Tool"] = 1},
+            ["Phoenix Staff"] = {["Tool"] = 1},
+            ["Pi Gun"] = {["Tool"] = 1},
+            ["Pitch Dagger"] = {["Tool"] = 1},
+            ["Pocket Mirror"] = {["Tool"] = 1},
+            ["Prime Brand"] = {["Tool"] = 1},
+            ["Prime Scepter"] = {["Tool"] = 1},
+            ["Prism Bow"] = {["Tool"] = 1},
+            ["Prism Lance"] = {["Tool"] = 1},
+            ["Prism Staff"] = {["Tool"] = 1},
+            ["Pristine Rake"] = {["Tool"] = 1},
+            ["Pro Dagger"] = {["Tool"] = 1},
+            ["Purple Fang"] = {["Tool"] = 1},
+            ["Rafae's Dagger"] = {["Tool"] = 1},
+            ["Rainmaker"] = {["Tool"] = 1},
+            ["Rat Flute"] = {["Tool"] = 1},
+            ["Ratboy Handgun"] = {["Tool"] = 1},
+            ["Red Powerfists"] = {["Tool"] = 1},
+            ["Redkind"] = {["Tool"] = 1},
+            ["Revolver"] = {["Tool"] = 1},
+            ["Rib Snapper"] = {["Tool"] = 1},
+            ["Rifle"] = {["Tool"] = 1},
+            ["Rockwondo"] = {["Tool"] = 1},
+            ["Rod of Kings"] = {["Tool"] = 1},
+            ["Rusty Bell"] = {["Tool"] = 1},
+            ["Sacred Page"] = {["Tool"] = 1},
+            ["Sand Wand"] = {["Tool"] = 1},
+            ["Sandpod Spear"] = {["Tool"] = 1},
+            ["Sandy Flute"] = {["Tool"] = 1},
+            ["Scarebow"] = {["Tool"] = 1},
+            ["Scavenger Shotgun"] = {["Tool"] = 1},
+            ["Scrap Chakram"] = {["Tool"] = 1},
+            ["Scrap Lance"] = {["Tool"] = 1},
+            ["Scrap Longsword"] = {["Tool"] = 1},
+            ["Scrap Sickle"] = {["Tool"] = 1},
+            ["Seer Smartgun"] = {["Tool"] = 1},
+            ["Serpent Scepter"] = {["Tool"] = 1},
+            ["Shock Marauder Egg"] = {["Tool"] = 1},
+            ["Shotel"] = {["Tool"] = 1},
+            ["Shovel"] = {["Tool"] = 1},
+            ["Shredder"] = {["Tool"] = 1},
+            ["Shroomerang"] = {["Tool"] = 1},
+            ["Sigil of Blades"] = {["Tool"] = 1},
+            ["Silver Axe"] = {["Tool"] = 1},
+            ["Silver Rapier"] = {["Tool"] = 1},
+            ["Silver Repeater"] = {["Tool"] = 1},
+            ["Sinister Dagger"] = {["Tool"] = 1},
+            ["Six Shooter"] = {["Tool"] = 1},
+            ["Slime Hammer"] = {["Tool"] = 1},
+            ["Smart Stem Staff"] = {["Tool"] = 1},
+            ["Smashing Pumpkin"] = {["Tool"] = 1},
+            ["Snowflurry"] = {["Tool"] = 1},
+            ["Snowshatters"] = {["Tool"] = 1},
+            ["Sound Staff"] = {["Tool"] = 1},
+            ["Spore Staff"] = {["Tool"] = 1},
+            ["Sporeshot"] = {["Tool"] = 1},
+            ["Spyglass"] = {["Tool"] = 1},
+            ["Squid Blaster"] = {["Tool"] = 1},
+            ["Star Shatterer"] = {["Tool"] = 1},
+            ["Stormcutter"] = {["Tool"] = 1},
+            ["Stormwaker"] = {["Tool"] = 1},
+            ["Summoner's Staff"] = {["Tool"] = 1},
+            ["Sundowners"] = {["Tool"] = 1},
+            ["Sunyata"] = {["Tool"] = 1},
+            ["Swordfish"] = {["Tool"] = 1},
+            ["Tainted Flower"] = {["Tool"] = 1},
+            ["Tanto"] = {["Tool"] = 1},
+            ["Teddy"] = {["Tool"] = 1},
+            ["Tektite Arc"] = {["Tool"] = 1},
+            ["Tektite Ballista"] = {["Tool"] = 1},
+            ["Tektite Crusher"] = {["Tool"] = 1},
+            ["Teleport"] = {["Tool"] = 1},
+            ["Temple"] = {["Tool"] = 1},
+            ["The Big Cheese"] = {["Tool"] = 1},
+            ["The Jade Twin"] = {["Tool"] = 1},
+            ["The Rot"] = {["Tool"] = 1},
+            ["The Rot, Their Chaos"] = {["Tool"] = 1},
+            ["Throwing Glove"] = {["Tool"] = 1},
+            ["Tinned Calamity"] = {["Tool"] = 1},
+            ["Tome"] = {["Tool"] = 1},
+            ["Torch"] = {["Tool"] = 1},
+            ["Torn Autograph"] = {["Tool"] = 1},
+            ["Trident"] = {["Tool"] = 1},
+            ["Triplex Bow"] = {["Tool"] = 1},
+            ["True Megaton Maul"] = {["Tool"] = 1},
+            ["Twigclaws"] = {["Tool"] = 1},
+            ["Twisted Cage"] = {["Tool"] = 1},
+            ["Umibozu"] = {["Tool"] = 1},
+            ["Unstable Crystal"] = {["Tool"] = 1},
+            ["Viking Axe"] = {["Tool"] = 1},
+            ["Vine Wand"] = {["Tool"] = 1},
+            ["Vuvuzela"] = {["Tool"] = 1},
+            ["Wayfinder"] = {["Tool"] = 1},
+            ["Whytkind"] = {["Tool"] = 1},
+            ["Wicked Junk Spellbook"] = {["Tool"] = 1},
+            ["Wicked Limb"] = {["Tool"] = 1},
+            ["Wild Flute"] = {["Tool"] = 1},
+            ["Windforce"] = {["Tool"] = 1},
+            ["Winter Flute"] = {["Tool"] = 1},
+            ["Womp Womp"] = {["Tool"] = 1},
+            ["Wooden Bow"] = {["Tool"] = 1},
+            ["Wooden Dagger"] = {["Tool"] = 1},
+            ["Zap Antenna"] = {["Tool"] = 1},
+            ["Zombie Staff"] = {["Tool"] = 1},
+        },
+    },
+    ["Techniques"] = {
+        path = "ReplicatedStorage.Techniques",
+        entries = {
+            ["Amber Aegis"] = {["MeshPart"] = 1},
+            ["Arrow Rain"] = {["MeshPart"] = 1},
+            ["Azure Firecrackers"] = {["Model"] = 1},
+            ["Bell Saint Style"] = {["MeshPart"] = 1},
+            ["Boom Shells"] = {["Model"] = 1},
+            ["Brainstorm"] = {["MeshPart"] = 1},
+            ["Colossal Upheaval"] = {["MeshPart"] = 1},
+            ["Corvid Kick"] = {["MeshPart"] = 1},
+            ["Cuckoo Charge"] = {["MeshPart"] = 1},
+            ["Dagger Throw"] = {["MeshPart"] = 1},
+            ["Dark Heal"] = {["MeshPart"] = 1},
+            ["Darkspin Arts"] = {["Model"] = 1},
+            ["Deadeye"] = {["Part"] = 1},
+            ["Duelist's Dagger"] = {["Model"] = 1},
+            ["Elite Guard"] = {["MeshPart"] = 1},
+            ["Giantslayer"] = {["MeshPart"] = 1},
+            ["Great Tackle"] = {["MeshPart"] = 1},
+            ["Inheritance"] = {["MeshPart"] = 1},
+            ["Ivory Anklet"] = {["MeshPart"] = 1},
+            ["Magic Chalk"] = {["Model"] = 1},
+            ["Magnet Pulsar"] = {["Model"] = 1},
+            ["Magnetic Upheaval"] = {["MeshPart"] = 1},
+            ["Monarch Claws"] = {["MeshPart"] = 1},
+            ["Occult Arts"] = {["Model"] = 1},
+            ["Scrap Nailgun"] = {["MeshPart"] = 1},
+            ["Serpent Style"] = {["Model"] = 1},
+            ["Shock Valve"] = {["MeshPart"] = 1},
+            ["Smokebomb"] = {["MeshPart"] = 1},
+            ["Solidus"] = {["MeshPart"] = 1},
+            ["Sonic Boom"] = {["Model"] = 1},
+            ["Spectral Shot"] = {["MeshPart"] = 1},
+            ["Spiral Dig"] = {["MeshPart"] = 1},
+            ["Spreadshot"] = {["MeshPart"] = 1},
+            ["Tidal Technique"] = {["MeshPart"] = 1},
+            ["Tidestep"] = {["MeshPart"] = 1},
+            ["Twisted Technique"] = {["MeshPart"] = 1},
+            ["Upheaval"] = {["MeshPart"] = 1},
+        },
+    },
+    ["Skills"] = {
+        path = "ReplicatedStorage.Skills",
+        entries = {
+            ["Berrywraith"] = {["ModuleScript"] = 1},
+            ["Cat"] = {["ModuleScript"] = 1},
+            ["Climbmaster"] = {["ModuleScript"] = 1},
+            ["Collector"] = {["ModuleScript"] = 1},
+            ["Command"] = {["ModuleScript"] = 1},
+            ["CreepyScream"] = {["ModuleScript"] = 1},
+            ["Dashmaster"] = {["ModuleScript"] = 1},
+            ["Fire"] = {["ModuleScript"] = 1},
+            ["Frostwalker"] = {["ModuleScript"] = 1},
+            ["Ice"] = {["ModuleScript"] = 1},
+            ["Jumpmaster"] = {["ModuleScript"] = 1},
+            ["Kaimaster"] = {["ModuleScript"] = 1},
+            ["Morline"] = {["ModuleScript"] = 1},
+            ["Mushroom"] = {["ModuleScript"] = 1},
+            ["Reinforce"] = {["ModuleScript"] = 1},
+            ["Skeleton"] = {["ModuleScript"] = 1},
+            ["Superhero"] = {["ModuleScript"] = 1},
+            ["Tacet"] = {["ModuleScript"] = 1},
+            ["TimeSkip"] = {["ModuleScript"] = 1},
+            ["Vampire"] = {["ModuleScript"] = 1},
+        },
+    },
+    ["Remotes"] = {
+        path = "ReplicatedStorage.Remotes",
+        entries = {
+            ["Admin"] = {["RemoteEvent"] = 1},
+            ["AimPoll"] = {["UnreliableRemoteEvent"] = 1},
+            ["AntiThief"] = {["RemoteEvent"] = 1},
+            ["Armor"] = {["RemoteEvent"] = 1},
+            ["AttackWarning"] = {["RemoteEvent"] = 1},
+            ["Backpack"] = {["RemoteEvent"] = 1},
+            ["Bank"] = {["RemoteFunction"] = 1},
+            ["Block"] = {["RemoteEvent"] = 1},
+            ["Blood"] = {["UnreliableRemoteEvent"] = 1},
+            ["Boat"] = {["RemoteEvent"] = 1},
+            ["BulletHole"] = {["RemoteEvent"] = 1},
+            ["Buy"] = {["RemoteFunction"] = 1},
+            ["Cauldron"] = {["RemoteFunction"] = 1},
+            ["Chat"] = {["RemoteEvent"] = 1},
+            ["ClientEffect"] = {["UnreliableRemoteEvent"] = 1},
+            ["CronoWin"] = {["RemoteEvent"] = 1},
+            ["DamageIndicator"] = {["UnreliableRemoteEvent"] = 1},
+            ["DrinkUp"] = {["UnreliableRemoteEvent"] = 1},
+            ["Duel"] = {["RemoteEvent"] = 1},
+            ["Dye"] = {["RemoteEvent"] = 1},
+            ["Emote"] = {["RemoteEvent"] = 1},
+            ["Erase"] = {["RemoteEvent"] = 1},
+            ["ExplosionHole"] = {["UnreliableRemoteEvent"] = 1},
+            ["Flag"] = {["RemoteEvent"] = 1},
+            ["ForceZone"] = {["RemoteEvent"] = 1},
+            ["Forge"] = {["RemoteEvent"] = 1},
+            ["Gem"] = {["RemoteEvent"] = 1},
+            ["GetAim"] = {["RemoteFunction"] = 1},
+            ["GetMouse"] = {["RemoteFunction"] = 1},
+            ["GoldChest"] = {["RemoteFunction"] = 1},
+            ["Guild"] = {["RemoteEvent"] = 1},
+            ["GuildFilter"] = {["RemoteFunction"] = 1},
+            ["Hair"] = {["RemoteEvent"] = 1},
+            ["HidePrompt"] = {["RemoteEvent"] = 1},
+            ["HitEffect"] = {["UnreliableRemoteEvent"] = 1},
+            ["Hitmarker"] = {["UnreliableRemoteEvent"] = 1},
+            ["LevelUp"] = {["UnreliableRemoteEvent"] = 1},
+            ["LoadData"] = {["RemoteFunction"] = 1},
+            ["LoadedIn"] = {["RemoteEvent"] = 1},
+            ["Loadout"] = {["RemoteEvent"] = 1},
+            ["Loot"] = {["RemoteEvent"] = 1},
+            ["Meal"] = {["RemoteFunction"] = 1},
+            ["Message"] = {["RemoteEvent"] = 1},
+            ["Mirror"] = {["RemoteEvent"] = 1},
+            ["MobHealth"] = {["UnreliableRemoteEvent"] = 1},
+            ["Mount"] = {["UnreliableRemoteEvent"] = 1},
+            ["NewZone"] = {["BindableEvent"] = 1},
+            ["Notify"] = {["RemoteEvent"] = 1},
+            ["Parry"] = {["UnreliableRemoteEvent"] = 1},
+            ["Party"] = {["RemoteEvent"] = 1},
+            ["Pattern"] = {["RemoteEvent"] = 1},
+            ["PlrTouche"] = {["UnreliableRemoteEvent"] = 1},
+            ["PlrToucheOld"] = {["RemoteEvent"] = 1},
+            ["PrepareTool"] = {["RemoteFunction"] = 1},
+            ["QuestStart"] = {["RemoteEvent"] = 1},
+            ["QuestUpdate"] = {["RemoteEvent"] = 1},
+            ["Reforge"] = {["RemoteFunction"] = 1},
+            ["RemoveVelocity"] = {["RemoteEvent"] = 1},
+            ["Request"] = {["RemoteEvent"] = 1},
+            ["ResetButton"] = {["RemoteEvent"] = 1},
+            ["Roll"] = {["RemoteEvent"] = 1},
+            ["SaveNotify"] = {["RemoteEvent"] = 1},
+            ["ScreenShake"] = {["UnreliableRemoteEvent"] = 1},
+            ["ScreenZoom"] = {["UnreliableRemoteEvent"] = 1},
+            ["Sell"] = {["RemoteEvent"] = 1},
+            ["Settings"] = {["RemoteEvent"] = 1},
+            ["Skill"] = {["RemoteEvent"] = 1},
+            ["SkillKey"] = {["RemoteEvent"] = 1},
+            ["SkillObtain"] = {["RemoteEvent"] = 1},
+            ["SkillServer"] = {["BindableEvent"] = 1},
+            ["SkillTree"] = {["RemoteEvent"] = 1},
+            ["SoundFade"] = {["UnreliableRemoteEvent"] = 1},
+            ["SpeedBoost"] = {["RemoteEvent"] = 1},
+            ["Storage"] = {["RemoteEvent"] = 1},
+            ["TechniqueObtain"] = {["RemoteEvent"] = 1},
+            ["Timer"] = {["RemoteEvent"] = 1},
+            ["Touche"] = {["RemoteEvent"] = 1},
+            ["Tween"] = {["UnreliableRemoteEvent"] = 1},
+            ["UpgradeItem"] = {["RemoteFunction"] = 1},
+            ["UseData"] = {["RemoteFunction"] = 1},
+        },
+    },
+    ["Workspace NPCs"] = {
+        path = "Workspace.NPCs",
+        entries = {
+            ["Abraska"] = {["Model"] = 1},
+            ["Archer"] = {["Model"] = 1},
+            ["Art"] = {["Model"] = 1},
+            ["BOONDA"] = {["Model"] = 1},
+            ["Bailiff"] = {["Model"] = 1},
+            ["Black Cat"] = {["Model"] = 1},
+            ["Bookshelf"] = {["Model"] = 1},
+            ["Capillus"] = {["Model"] = 1},
+            ["Captorio"] = {["Model"] = 1},
+            ["Chembus"] = {["Model"] = 1},
+            ["Damascus"] = {["Model"] = 1},
+            ["Davis"] = {["Model"] = 1},
+            ["Dock"] = {["Model"] = 4},
+            ["Door"] = {["Model"] = 1},
+            ["Dracus"] = {["Model"] = 1},
+            ["Elusive Statue"] = {["Model"] = 1},
+            ["Elusive Statue 2"] = {["Model"] = 1},
+            ["Entropy"] = {["Model"] = 1},
+            ["Fang"] = {["Model"] = 1},
+            ["Farlami"] = {["Model"] = 1},
+            ["Father McKendrick"] = {["Model"] = 1},
+            ["Fimbul"] = {["Model"] = 1},
+            ["Friendly Witch"] = {["Model"] = 1},
+            ["Ganbu"] = {["Model"] = 1},
+            ["Garth"] = {["Model"] = 1},
+            ["Gelanor"] = {["Model"] = 1},
+            ["Gerald"] = {["Model"] = 1},
+            ["Gladstone"] = {["Model"] = 1},
+            ["Gloucester"] = {["Model"] = 1},
+            ["Gorlan"] = {["Model"] = 1},
+            ["Harry"] = {["Model"] = 1},
+            ["Hibbalons"] = {["Model"] = 1},
+            ["Hobo"] = {["Model"] = 1},
+            ["Hugh"] = {["Model"] = 1},
+            ["Humblert"] = {["Model"] = 1},
+            ["Illusive Statue"] = {["Model"] = 1},
+            ["Jared"] = {["Model"] = 1},
+            ["Joe"] = {["Model"] = 1},
+            ["Josh"] = {["Model"] = 1},
+            ["Journal"] = {["Model"] = 3},
+            ["Kai Guy"] = {["Model"] = 1},
+            ["Kennit"] = {["Model"] = 1},
+            ["Kinglond"] = {["Model"] = 1},
+            ["Lebrony"] = {["Model"] = 1},
+            ["Lorgan"] = {["Model"] = 1},
+            ["Lumber Jack"] = {["Model"] = 1},
+            ["Lunge"] = {["Model"] = 1},
+            ["MANAGER SUPREME"] = {["Model"] = 1},
+            ["Mela"] = {["Model"] = 1},
+            ["Mischevious Red"] = {["Part"] = 1},
+            ["Nebraska"] = {["Model"] = 1},
+            ["Pwnsalot"] = {["Model"] = 1},
+            ["Sailord"] = {["Model"] = 1},
+            ["Sailord's Brother"] = {["Model"] = 1},
+            ["Sandpod"] = {["Model"] = 1},
+            ["Scary Spirit"] = {["Model"] = 1},
+            ["Scott"] = {["Model"] = 1},
+            ["Shrine Voyage"] = {["Model"] = 1},
+            ["Sign"] = {["Model"] = 14},
+            ["Simon"] = {["Model"] = 1},
+            ["Skeleton O'Myers"] = {["Model"] = 1},
+            ["Skrillex"] = {["Model"] = 1},
+            ["Smelty"] = {["Model"] = 1},
+            ["Sniper"] = {["Model"] = 1},
+            ["Swashbuckler"] = {["Model"] = 1},
+            ["Taron"] = {["Model"] = 1},
+            ["Teller"] = {["Model"] = 1},
+            ["Teron"] = {["Model"] = 1},
+            ["The Duke of Rocks"] = {["Model"] = 1},
+            ["The Real Hunter"] = {["Model"] = 1},
+            ["Thief King"] = {["Model"] = 1},
+            ["Toll Troll"] = {["Model"] = 1},
+            ["Trinks"] = {["Model"] = 1},
+            ["UYRDRSSUYU6"] = {["Model"] = 1},
+            ["Ulf"] = {["Model"] = 1},
+            ["Venerable Statue"] = {["Model"] = 1},
+            ["Verdant"] = {["Model"] = 1},
+            ["Verdant's Note"] = {["Model"] = 1},
+            ["Vergil"] = {["Model"] = 1},
+            ["Vigilante"] = {["Model"] = 1},
+            ["W.D. Wingding"] = {["Model"] = 1},
+            ["Windfon"] = {["Model"] = 1},
+            ["Zarion"] = {["Model"] = 1},
+        },
+    },
+    ["Workspace Map"] = {
+        path = "Workspace.Map",
+        entries = {
+            ["AutumnIsland"] = {["Model"] = 1},
+            ["Barn"] = {["Folder"] = 1},
+            ["Barrier"] = {["Part"] = 8},
+            ["Beach"] = {["Folder"] = 1},
+            ["BearIsland"] = {["Model"] = 1},
+            ["BlackenedIsland"] = {["Model"] = 1},
+            ["BossIsland"] = {["Model"] = 1},
+            ["Bunker"] = {["Folder"] = 1},
+            ["Carnival"] = {["Folder"] = 1},
+            ["Catacombs"] = {["Folder"] = 1},
+            ["Cauldron"] = {["Model"] = 11},
+            ["Choir"] = {["Folder"] = 1},
+            ["Cloud"] = {["MeshPart"] = 6},
+            ["CloudCity"] = {["Folder"] = 1},
+            ["CloudWilds"] = {["Folder"] = 1},
+            ["CobaltCave"] = {["Folder"] = 1},
+            ["CobaltCavern"] = {["Model"] = 1},
+            ["ColdCliff"] = {["Folder"] = 1},
+            ["Crimson"] = {["Folder"] = 1},
+            ["DancerIsland"] = {["Folder"] = 1},
+            ["DeepDesert"] = {["Folder"] = 1},
+            ["Denest"] = {["Folder"] = 1},
+            ["DreamDesert"] = {["Folder"] = 1},
+            ["EastOOB"] = {["Model"] = 1},
+            ["ExplosiveBarrel"] = {["Model"] = 2},
+            ["FactoryApproach"] = {["Folder"] = 1},
+            ["Field"] = {["Model"] = 1},
+            ["ForceField"] = {["Part"] = 24},
+            ["Forest"] = {["Folder"] = 1},
+            ["GalvarIsland"] = {["Model"] = 1},
+            ["Golem"] = {["Model"] = 2},
+            ["Hideout"] = {["Folder"] = 1},
+            ["IceCave"] = {["Folder"] = 1},
+            ["IceWorld"] = {["Folder"] = 1},
+            ["Island"] = {["Model"] = 2},
+            ["KaiBattlegrounds"] = {["Model"] = 1},
+            ["KaiHomeland"] = {["Folder"] = 1},
+            ["KaiIsland"] = {["Folder"] = 1},
+            ["Lab"] = {["Folder"] = 1},
+            ["Landfill"] = {["Folder"] = 1},
+            ["Lighthouse"] = {["Folder"] = 1},
+            ["Lodge"] = {["Folder"] = 1},
+            ["LowerFactory"] = {["Folder"] = 1},
+            ["Marsh"] = {["Folder"] = 1},
+            ["Monastery"] = {["Folder"] = 1},
+            ["Mountain"] = {["Folder"] = 1},
+            ["MushButtons"] = {["Folder"] = 1},
+            ["Mushroom"] = {["Model"] = 3},
+            ["MysteryDoor"] = {["Model"] = 1},
+            ["MysteryStore"] = {["Folder"] = 1},
+            ["NBarrier"] = {["Part"] = 1},
+            ["NorthOOB"] = {["Model"] = 1},
+            ["NorthSea"] = {["Folder"] = 1},
+            ["OOBRocks"] = {["Model"] = 1},
+            ["OldFartTarget"] = {["Part"] = 1},
+            ["PaintedWorld"] = {["Folder"] = 1},
+            ["Paintings"] = {["Folder"] = 1},
+            ["Palace"] = {["Folder"] = 1},
+            ["Part"] = {["Part"] = 20},
+            ["Pitfall"] = {["Part"] = 1},
+            ["Pogo"] = {["Folder"] = 1},
+            ["PoopIsland"] = {["Folder"] = 1},
+            ["Prairie"] = {["Folder"] = 1},
+            ["PrairieVillage"] = {["Folder"] = 1},
+            ["RhubarbVoid"] = {["Model"] = 1},
+            ["SailordIsland"] = {["Model"] = 1},
+            ["Savanna"] = {["Folder"] = 1},
+            ["Sea"] = {["Model"] = 1},
+            ["SeaBox"] = {["Model"] = 1},
+            ["SinisterSea"] = {["Folder"] = 1},
+            ["SkyMirror"] = {["Model"] = 1},
+            ["Swamp"] = {["Folder"] = 1},
+            ["TailfishIsland"] = {["Model"] = 1},
+            ["Temple"] = {["Model"] = 1},
+            ["TowerIsland"] = {["Model"] = 1},
+            ["TroopyRuins"] = {["Model"] = 1},
+            ["Underground"] = {["Folder"] = 1},
+            ["UpperFactory"] = {["Folder"] = 1},
+            ["Volcano"] = {["Folder"] = 1},
+        },
+    },
+}
+-- END GENERATED REFERENCE DATA
+
+-- State Variables
+local AutoShootEnabled = false
+local SelectedArrows = {}
+local ArrowIndex = 1
+local SelectedMode = "Assist [NPC]"
+local ShootDelay = 0
+local CurrentTargetName = "None"
+local KaiDodgeEnabled = false
+local CooldownRemoverConnection = nil
+local CooldownStatusConnection = nil
+local CooldownToggleEnabled = false
+local CooldownToggleConnection = nil
+local MultiStatusConnection = nil
+local SelectedCooldowns = {"TechniqueCooldown"}
+local SelectedCooldownSet = {TechniqueCooldown = true}
+local InspectedPlayer = nil
+local PlayerDropdown = nil
+local DepositEnabled = false
+local GodModeEnabled = false
+local GodModeDelay = 0.325
+local GodModeKiraEnabled = false
+local AutoParryEnabled = false
+local SelectedArmorStat = nil
+local ArmorStatDropdown = nil
+local ArmorStatLiveLabel = nil
+local StatusChangerEnabled = false
+local StatusChangerValue = 999
+local StatusChangerLabel = nil
+local AttackCDEnabled = false
+
+-- All Pilgrammed cooldowns
+local AllCooldowns = {
+    "HeavyCooldown", "RangedCooldown", "RangedReload",
+    "TechniqueCooldown", "AttackCooldown", "BuffCooldown",
+    "ArmorCooldown", "HelmetCooldown", "IdolCooldown",
+    "ChaliceCooldown", "BlessingCooldown", "CloudedCooldown",
+    "JumpCooldown", "CactusCooldown", "MagicMelodyCooldown",
+    "SunCooldown", "BolsterCooldown", "BloodthirstCooldown",
+    "TenacityCooldown", "OutlawCooldown", "TrickyCooldown",
+}
+
+-- Live data is authoritative for actions. The embedded snapshot is for reference only.
+local ArrowList = {}
+local ArrowDropdown = nil
+local function RefreshArrows()
+    local folder = ReplicatedStorage:FindFirstChild("Arrows")
+    local names = {}
+    if folder then
+        for _, arrow in ipairs(folder:GetChildren()) do
+            table.insert(names, arrow.Name)
+        end
+    end
+    table.sort(names)
+    ArrowList = names
+    SelectedArrows = #names > 0 and {names[1]} or {}
+    ArrowIndex = 1
+end
+RefreshArrows()
+
+local function GetNextArrow()
+    if #SelectedArrows == 0 then return nil end
+    local arrow = SelectedArrows[ArrowIndex]
+    ArrowIndex = (ArrowIndex % #SelectedArrows) + 1
+    return arrow
+end
+
+-- NPC DIALOG
+local DialogMap = {}
+local DialogNames = {}
+local SearchQuery = ""
+local NPCDropdown = nil
+local NPCCountLabel = nil
+
+local function ScanNPCs()
+    DialogMap = {}
+    DialogNames = {}
+    -- Only live prompts can be triggered; ReplicatedStorage contains templates.
+    local npcFolder = Workspace:FindFirstChild("NPCs")
+    if not npcFolder then return end
+    for _, item in ipairs(npcFolder:GetDescendants()) do
+        if item.Name == "DialogClick" and item:IsA("ProximityPrompt") then
+            local part = item.Parent
+            local npc = part and part.Parent
+            if npc and not DialogMap[npc.Name] then
+                DialogMap[npc.Name] = item
+                table.insert(DialogNames, npc.Name)
+            end
+        end
+    end
+    table.sort(DialogNames)
+end
+
+ScanNPCs()
+
+local SelectedDialogNPC = DialogNames[1] or nil
+
+local function GetFilteredNames()
+    if SearchQuery == "" then return DialogNames end
+    local filtered = {}
+    for _, name in pairs(DialogNames) do
+        if name:lower():find(SearchQuery:lower(), 1, true) then
+            table.insert(filtered, name)
+        end
+    end
+    return filtered
+end
+
+-- STATUS WATCHERS
+-- Keep both the parent and child connections so toggles do not leak listeners.
+local function Disconnect(connection)
+    if connection then connection:Disconnect() end
+end
+
+local function StartCooldownRemover()
+    Disconnect(CooldownRemoverConnection)
+    Disconnect(CooldownStatusConnection)
+    local function hook(statuses)
+        Disconnect(CooldownStatusConnection)
+        local current = statuses:FindFirstChild("RangedCooldown")
+        if current then current:Destroy() end
+        CooldownStatusConnection = statuses.ChildAdded:Connect(function(status)
+            if AutoShootEnabled and status.Name == "RangedCooldown" then status:Destroy() end
+        end)
+    end
+    local statuses = LP:FindFirstChild("Statuses")
+    if statuses then hook(statuses) end
+    CooldownRemoverConnection = LP.ChildAdded:Connect(function(child)
+        if child.Name == "Statuses" then hook(child) end
+    end)
+end
+
+local function StopCooldownRemover()
+    Disconnect(CooldownRemoverConnection)
+    Disconnect(CooldownStatusConnection)
+    CooldownRemoverConnection = nil
+    CooldownStatusConnection = nil
+end
+
+local function StartMultiCooldownRemover()
+    Disconnect(CooldownToggleConnection)
+    Disconnect(MultiStatusConnection)
+    local function hook(statuses)
+        Disconnect(MultiStatusConnection)
+        for _, status in ipairs(statuses:GetChildren()) do
+            if SelectedCooldownSet[status.Name] then status:Destroy() end
+        end
+        MultiStatusConnection = statuses.ChildAdded:Connect(function(status)
+            if CooldownToggleEnabled and SelectedCooldownSet[status.Name] then status:Destroy() end
+        end)
+    end
+    local statuses = LP:FindFirstChild("Statuses")
+    if statuses then hook(statuses) end
+    CooldownToggleConnection = LP.ChildAdded:Connect(function(child)
+        if child.Name == "Statuses" then hook(child) end
+    end)
+end
+
+local function StopMultiCooldownRemover()
+    Disconnect(CooldownToggleConnection)
+    Disconnect(MultiStatusConnection)
+    CooldownToggleConnection = nil
+    MultiStatusConnection = nil
+end
+
+-- Resolve against the live tree on each use, validating the snapshot's class.
+local function GetRemote(name)
+    local definitions = ReferenceData.Remotes and ReferenceData.Remotes.entries
+    local classes = definitions and definitions[name]
+    local folder = ReplicatedStorage:FindFirstChild("Remotes")
+    local remote = folder and folder:FindFirstChild(name)
+    if not remote or not classes or not classes[remote.ClassName] then return nil end
+    return remote
+end
+
+-- BUILD ITEM STRING
+local function BuildItemString(valueObj)
+    if not valueObj then return "None" end
+    local ok, value = pcall(function() return valueObj.Value end)
+    local val = ok and value ~= nil and tostring(value) or ""
+    if val == "" then val = "None" end
+    local enchant = valueObj:GetAttribute("Enchant")
+    if enchant ~= nil and tostring(enchant) ~= "" then return tostring(enchant) .. " " .. val end
+    return val
+end
+
+-- PLAYER LIST
+local function GetPlayerList()
+    local list = {}
+    for _, p in pairs(Players:GetPlayers()) do
+        table.insert(list, p.Name)
+    end
+    table.sort(list)
+    return list
+end
+
+-- ARMOR STATS
+local function GetArmorStatNames()
+    local names = {}
+    local armorStats = LP:FindFirstChild("ArmorStats")
+    if armorStats then
+        for _, child in pairs(armorStats:GetChildren()) do
+            table.insert(names, child.Name)
+        end
+        table.sort(names)
+    end
+    return names
+end
+
+-- TARGET FINDER: NPC
+local function GetClosestNPC()
+    local closest = nil
+    local dist = 200
+    local char = LP.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return nil end
+    local WorkspaceMobs = Workspace:FindFirstChild("Mobs")
+    if not WorkspaceMobs then return nil end
+    for _, item in pairs(WorkspaceMobs:GetDescendants()) do
+        if item:IsA("Humanoid") and item.Parent:IsA("Model") then
+            local mobModel = item.Parent
+            if not Players:GetPlayerFromCharacter(mobModel) and item.Health > 0 then
+                local root = mobModel:FindFirstChild("HumanoidRootPart") or mobModel:FindFirstChild("OldRootPart")
+                if root then
+                    local d = (char.HumanoidRootPart.Position - root.Position).Magnitude
+                    if d < dist then dist = d closest = root end
+                end
+            end
+        end
+    end
+    return closest
+end
+
+-- TARGET FINDER: Player
+local function GetClosestPlayer()
+    local closest = nil
+    local dist = 200
+    local char = LP.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return nil end
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LP then
+            local targetChar = player.Character
+            if targetChar then
+                local hum = targetChar:FindFirstChildOfClass("Humanoid")
+                local root = targetChar:FindFirstChild("HumanoidRootPart")
+                if hum and root and hum.Health > 0 then
+                    local d = (char.HumanoidRootPart.Position - root.Position).Magnitude
+                    if d < dist then dist = d closest = root end
+                end
+            end
+        end
+    end
+    return closest
+end
+
+local function GetEquippedBow()
+    local char = LP.Character
+    if not char then return nil end
+    for _, tool in pairs(char:GetChildren()) do
+        if tool:IsA("Tool") and tool:FindFirstChild("Shoot") then
+            return tool
+        end
+    end
+    return nil
+end
+
+-- FAKE ITEMS
+local function FakeItems()
+    local total = 0
+    local folderMap = {
+        {rs = "Accessories", player = "Accessories"},
+        {rs = "Helmets",     player = "Helmets"},
+        {rs = "Armors",      player = "Armors"},
+    }
+    for _, map in pairs(folderMap) do
+        local rsFolder = ReplicatedStorage:FindFirstChild(map.rs)
+        local playerFolder = LP:FindFirstChild(map.player)
+        if rsFolder and playerFolder then
+            for _, item in pairs(rsFolder:GetChildren()) do
+                if not playerFolder:FindFirstChild(item.Name) then
+                    local bv = Instance.new("BoolValue")
+                    bv.Name = item.Name
+                    bv.Value = true
+                    bv.Parent = playerFolder
+                    total += 1
+                end
+            end
+        end
+    end
+    return total
+end
+
+-- STATUS COOLDOWN CHANGER
+local function RunStatusChanger()
+    task.spawn(function()
+        while StatusChangerEnabled do
+            pcall(function()
+                local statuses = LP:FindFirstChild("Statuses")
+                if statuses then
+                    for _, child in pairs(statuses:GetChildren()) do
+                        pcall(function() child.Value = StatusChangerValue end)
+                    end
+                end
+            end)
+            task.wait(0)
+        end
+    end)
+end
+
+-- =====================
+--       COMBAT TAB
+-- =====================
+local MainTab = Window:CreateTab("Combat", 4483362458)
+
+MainTab:CreateToggle({
+   Name = "Master Auto-Shoot",
+   CurrentValue = false,
+   Flag = "AutoShoot",
+   Callback = function(Value)
+      AutoShootEnabled = Value
+      if AutoShootEnabled then
+          StartCooldownRemover()
+          task.spawn(function()
+              while AutoShootEnabled do
+                  local Bow = GetEquippedBow()
+                  local TargetPos = nil
+                  local Character = LP.Character
+                  if Character and Bow then
+                      if SelectedMode == "Assist [NPC]" then
+                          local target = GetClosestNPC()
+                          if target then
+                              TargetPos = target.Position
+                              CurrentTargetName = target.Parent.Name
+                          else
+                              TargetPos = nil
+                              CurrentTargetName = "Searching NPC... (Idle)"
+                          end
+                      elseif SelectedMode == "Assist [Player]" then
+                          local target = GetClosestPlayer()
+                          if target then
+                              TargetPos = target.Position
+                              CurrentTargetName = target.Parent.Name
+                          else
+                              TargetPos = nil
+                              CurrentTargetName = "Searching Player... (Idle)"
+                          end
+                      elseif SelectedMode == "Cursor" then
+                          TargetPos = LP:GetMouse().Hit.Position
+                          CurrentTargetName = "Cursor Mode"
+                      elseif SelectedMode == "Body" then
+                          local root = Character:FindFirstChild("HumanoidRootPart")
+                          if root then
+                              TargetPos = root.Position + (root.CFrame.LookVector * 10)
+                              CurrentTargetName = "Body Mode"
+                          end
+                      end
+                      if TargetPos and #SelectedArrows > 0 then
+                          local arrow = GetNextArrow()
+                          local shoot = Bow:FindFirstChild("Shoot")
+                          if shoot and shoot:IsA("RemoteFunction") and arrow then
+                              pcall(function() shoot:InvokeServer(TargetPos, arrow, true, 1) end)
+                          end
+                      end
+                  end
+                  task.wait(ShootDelay)
+              end
+          end)
+      else
+          StopCooldownRemover()
+      end
+   end,
+})
+
+MainTab:CreateDropdown({
+   Name = "Aiming Mode",
+   Options = {"Assist [NPC]", "Assist [Player]", "Cursor", "Body"},
+   CurrentOption = {"Assist [NPC]"},
+   Callback = function(Option) SelectedMode = Option[1] end,
+})
+
+ArrowDropdown = MainTab:CreateDropdown({
+   Name = "Arrow Type (Multi-Select)",
+   Options = #ArrowList > 0 and ArrowList or {"None Found"},
+   CurrentOption = {ArrowList[1] or "None Found"},
+   MultipleOptions = true,
+   Callback = function(Options)
+       SelectedArrows = {}
+       local available = {}
+       for _, name in ipairs(ArrowList) do available[name] = true end
+       for _, name in ipairs(Options or {}) do
+           if available[name] then table.insert(SelectedArrows, name) end
+       end
+       ArrowIndex = 1
+   end,
+})
+
+MainTab:CreateButton({
+    Name = "Refresh Arrows",
+    Callback = function()
+        RefreshArrows()
+        ArrowDropdown:Refresh(#ArrowList > 0 and ArrowList or {"None Found"}, true)
+        Rayfield:Notify({Title = "Arrows", Content = #ArrowList .. " live arrows found.", Duration = 3})
+    end,
+})
+
+MainTab:CreateSection("Targeting Status")
+local TargetLabel = MainTab:CreateLabel("Locked On: None")
+
+task.spawn(function()
+    while task.wait(0) do
+        if not AutoShootEnabled then
+            TargetLabel:Set("Locked On: Disabled")
+        else
+            TargetLabel:Set("Locked On: " .. CurrentTargetName)
+        end
+    end
+end)
+
+MainTab:CreateSection("Kai Dodges")
+
+MainTab:CreateToggle({
+    Name = "Kai Dodges",
+    CurrentValue = false,
+    Flag = "KaiDodge",
+    Callback = function(Value)
+        KaiDodgeEnabled = Value
+        if KaiDodgeEnabled then
+            task.spawn(function()
+                local dodgeIndex = 1
+                local warned = false
+                while KaiDodgeEnabled do
+                    local mobs = ReplicatedStorage:FindFirstChild("Mobs")
+                    local kai = mobs and mobs:FindFirstChild("Kai GuyOld")
+                    local animation = kai and kai:FindFirstChild(dodgeIndex == 1 and "Dodge1" or "Dodge2")
+                    local char = LP.Character
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+                    local animator = hum and hum:FindFirstChildOfClass("Animator")
+                    if animator and animation and animation:IsA("Animation") then
+                        warned = false
+                        dodgeIndex = dodgeIndex == 1 and 2 or 1
+                        local ok, track = pcall(function() return animator:LoadAnimation(animation) end)
+                        if ok and track then
+                            track:Play()
+                            track.Stopped:Wait()
+                        else
+                            task.wait(0.1)
+                        end
+                    else
+                        if not animation and not warned then
+                            Rayfield:Notify({Title = "Kai Dodges", Content = "Dodge animation unavailable; waiting for it.", Duration = 3})
+                            warned = true
+                        end
+                        task.wait(0.1)
+                    end
+                end
+            end)
+        end
+    end,
+})
+
+-- ACCESSORIES
+MainTab:CreateSection("Accessories")
+
+MainTab:CreateButton({
+    Name = "Equip Storm Boots [Slot 6]",
+    Callback = function()
+        local success, err = pcall(function()
+            local EquippedAccessories = LP:FindFirstChild("EquippedAccessories")
+            if not EquippedAccessories then
+                Rayfield:Notify({Title = "Error", Content = "EquippedAccessories folder not found.", Duration = 3})
+                return
+            end
+            local existing = EquippedAccessories:FindFirstChild("6")
+            if existing then existing:Destroy() end
+            local slot = Instance.new("StringValue")
+            slot.Name = "6"
+            slot.Value = "Storm Boots"
+            slot.Parent = EquippedAccessories
+            Rayfield:Notify({Title = "Accessories", Content = "Slot 6 set to Storm Boots.", Duration = 3})
+        end)
+        if not success then
+            Rayfield:Notify({Title = "Error", Content = tostring(err), Duration = 3})
+        end
+    end,
+})
+
+-- GOD MODE
+MainTab:CreateSection("God Mode")
+
+local GodModeDelayLabel = MainTab:CreateLabel("Current Delay: " .. tostring(GodModeDelay))
+
+MainTab:CreateInput({
+    Name = "Set Delay",
+    PlaceholderText = "Enter delay e.g. 0.165",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(Text)
+        local num = tonumber(Text)
+        if num and num > 0 then
+            GodModeDelay = num
+            GodModeDelayLabel:Set("Current Delay: " .. tostring(GodModeDelay))
+            Rayfield:Notify({Title = "God Mode", Content = "Delay set to " .. tostring(GodModeDelay), Duration = 3})
+        else
+            Rayfield:Notify({Title = "God Mode", Content = "Invalid number.", Duration = 3})
+        end
+    end,
+})
+
+MainTab:CreateToggle({
+    Name = "God Mode",
+    CurrentValue = false,
+    Flag = "GodMode",
+    Callback = function(Value)
+        GodModeEnabled = Value
+        if Value then
+            if not GetRemote("Roll") then
+                Rayfield:Notify({Title = "God Mode", Content = "Roll remote unavailable; waiting for it.", Duration = 3})
+            end
+            Rayfield:Notify({Title = "God Mode ON", Content = "Delay: " .. tostring(GodModeDelay), Duration = 3})
+            task.spawn(function()
+                while GodModeEnabled do
+                    pcall(function() local remote = GetRemote("Roll"); if remote then remote:FireServer() end end)
+                    task.wait(GodModeDelay)
+                end
+            end)
+        else
+            Rayfield:Notify({Title = "God Mode OFF", Content = "Roll spam stopped.", Duration = 3})
+        end
+    end,
+})
+
+-- GOD MODE (KIRAMISU + DANCER)
+MainTab:CreateSection("God Mode (Kiramisu+Dancer)")
+
+MainTab:CreateToggle({
+    Name = "God Mode (Kiramisu+Dancer)",
+    CurrentValue = false,
+    Flag = "GodModeKira",
+    Callback = function(Value)
+        GodModeKiraEnabled = Value
+        if Value then
+            if not GetRemote("Roll") then
+                Rayfield:Notify({Title = "God Mode", Content = "Roll remote unavailable; waiting for it.", Duration = 3})
+            end
+            Rayfield:Notify({Title = "God Mode (Kiramisu+Dancer) ON", Content = "Delay: 0.32", Duration = 3})
+            task.spawn(function()
+                while GodModeKiraEnabled do
+                    pcall(function() local remote = GetRemote("Roll"); if remote then remote:FireServer() end end)
+                    task.wait(0.32)
+                end
+            end)
+        else
+            Rayfield:Notify({Title = "God Mode (Kiramisu+Dancer) OFF", Content = "Roll spam stopped.", Duration = 3})
+        end
+    end,
+})
+
+-- AUTO PARRY
+MainTab:CreateSection("Auto Parry")
+
+MainTab:CreateToggle({
+    Name = "Auto Parry",
+    CurrentValue = false,
+    Flag = "AutoParry",
+    Callback = function(Value)
+        AutoParryEnabled = Value
+        if Value then
+            if not GetRemote("Block") then
+                Rayfield:Notify({Title = "Auto Parry", Content = "Block remote unavailable; waiting for it.", Duration = 3})
+            end
+            Rayfield:Notify({Title = "Auto Parry ON", Content = "Spamming parry + unparry.", Duration = 3})
+            task.spawn(function()
+                while AutoParryEnabled do
+                    pcall(function() local remote = GetRemote("Block"); if remote then remote:FireServer(true) end end)
+                    task.wait(0.01)
+                    pcall(function() local remote = GetRemote("Block"); if remote then remote:FireServer(false) end end)
+                    task.wait(0.05)
+                end
+            end)
+        else
+            pcall(function() local remote = GetRemote("Block"); if remote then remote:FireServer(false) end end)
+            Rayfield:Notify({Title = "Auto Parry OFF", Content = "Parry stopped.", Duration = 3})
+        end
+    end,
+})
+
+-- STATUS COOLDOWN CHANGER
+MainTab:CreateSection("Status Cooldown Changer")
+
+StatusChangerLabel = MainTab:CreateLabel("Set Value: " .. tostring(StatusChangerValue))
+
+MainTab:CreateInput({
+    Name = "Set Value",
+    PlaceholderText = "Enter number e.g. 999",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(Text)
+        local num = tonumber(Text)
+        if num ~= nil then
+            StatusChangerValue = num
+            StatusChangerLabel:Set("Set Value: " .. tostring(StatusChangerValue))
+            Rayfield:Notify({Title = "Status Changer", Content = "Value set to " .. tostring(StatusChangerValue), Duration = 3})
+        else
+            Rayfield:Notify({Title = "Status Changer", Content = "Invalid number.", Duration = 3})
+        end
+    end,
+})
+
+MainTab:CreateToggle({
+    Name = "Status Cooldown Changer",
+    CurrentValue = false,
+    Flag = "StatusChanger",
+    Callback = function(Value)
+        StatusChangerEnabled = Value
+        if Value then
+            Rayfield:Notify({Title = "Status Changer ON", Content = "Setting all Statuses to " .. tostring(StatusChangerValue), Duration = 3})
+            RunStatusChanger()
+        else
+            Rayfield:Notify({Title = "Status Changer OFF", Content = "Stopped.", Duration = 3})
+        end
+    end,
+})
+
+-- =====================
+--        MISC TAB
+-- =====================
+local MiscTab = Window:CreateTab("Misc", 4483362458)
+
+-- NPC DIALOG
+MiscTab:CreateSection("NPC Dialog")
+NPCCountLabel = MiscTab:CreateLabel("NPCs Found: " .. #DialogNames)
+
+MiscTab:CreateInput({
+    Name = "Search NPC",
+    PlaceholderText = "Type NPC name...",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(Text)
+        SearchQuery = Text
+        local filtered = GetFilteredNames()
+        if NPCDropdown then
+            if #filtered > 0 then
+                SelectedDialogNPC = filtered[1]
+                NPCDropdown:Refresh(filtered, true)
+            else
+                SelectedDialogNPC = nil
+                NPCDropdown:Refresh({"No Results"}, true)
+            end
+        end
+    end,
+})
+
+NPCDropdown = MiscTab:CreateDropdown({
+    Name = "Select NPC",
+    Options = #DialogNames > 0 and DialogNames or {"None Found"},
+    CurrentOption = {DialogNames[1] or "None Found"},
+    Callback = function(Option)
+        if Option and DialogMap[Option[1]] then SelectedDialogNPC = Option[1] end
+    end,
+})
+
+MiscTab:CreateButton({
+    Name = "Trigger Dialog",
+    Callback = function()
+        local prompt = SelectedDialogNPC and DialogMap[SelectedDialogNPC]
+        if prompt and prompt:IsDescendantOf(Workspace) then
+            local ok, err = pcall(function() fireproximityprompt(prompt) end)
+            Rayfield:Notify({Title = ok and "Dialog Triggered" or "Dialog Error", Content = ok and ("Fired: " .. SelectedDialogNPC) or tostring(err), Duration = 3})
+        else
+            Rayfield:Notify({Title = "Dialog Error", Content = "No valid NPC selected.", Duration = 3})
+        end
+    end,
+})
+
+MiscTab:CreateButton({
+    Name = "Refresh NPC List",
+    Callback = function()
+        ScanNPCs()
+        SelectedDialogNPC = DialogNames[1] or nil
+        SearchQuery = ""
+        local options = #DialogNames > 0 and DialogNames or {"None Found"}
+        NPCDropdown:Refresh(options, true)
+        NPCCountLabel:Set("NPCs Found: " .. #DialogNames)
+        Rayfield:Notify({Title = "NPC List Refreshed", Content = #DialogNames .. " NPCs found.", Duration = 3})
+    end,
+})
+
+-- COOLDOWN REMOVER (Misc)
+MiscTab:CreateSection("Cooldown Remover")
+
+MiscTab:CreateDropdown({
+    Name = "Select Cooldowns (Multi)",
+    Options = AllCooldowns,
+    CurrentOption = {"TechniqueCooldown"},
+    MultipleOptions = true,
+    Callback = function(Options)
+        SelectedCooldowns = Options or {}
+        SelectedCooldownSet = {}
+        for _, name in ipairs(SelectedCooldowns) do SelectedCooldownSet[name] = true end
+    end,
+})
+
+MiscTab:CreateToggle({
+    Name = "Remove Selected Cooldowns",
+    CurrentValue = false,
+    Flag = "CooldownToggle",
+    Callback = function(Value)
+        CooldownToggleEnabled = Value
+        if Value then
+            if #SelectedCooldowns == 0 then
+                Rayfield:Notify({Title = "Cooldown Remover", Content = "No cooldowns selected.", Duration = 3})
+                return
+            end
+            StartMultiCooldownRemover()
+            Rayfield:Notify({Title = "Cooldown Remover ON", Content = "Removing: " .. table.concat(SelectedCooldowns, ", "), Duration = 4})
+        else
+            StopMultiCooldownRemover()
+            Rayfield:Notify({Title = "Cooldown Remover OFF", Content = "Cooldowns restored.", Duration = 3})
+        end
+    end,
+})
+
+-- CABINET
+MiscTab:CreateSection("Cabinet")
+
+MiscTab:CreateButton({
+    Name = "Open Cabinet",
+    Callback = function()
+        local success, err = pcall(function()
+            local Cabinet = Workspace.Map.SinisterSea.Observatory.Cabinet
+            local prompt = nil
+            for _, part in pairs(Cabinet:GetChildren()) do
+                local pp = part:FindFirstChildWhichIsA("ProximityPrompt")
+                if pp then prompt = pp break end
+            end
+            if prompt then
+                fireproximityprompt(prompt)
+                Rayfield:Notify({Title = "Cabinet", Content = "Cabinet opened successfully.", Duration = 3})
+            else
+                Rayfield:Notify({Title = "Cabinet Error", Content = "ProximityPrompt not found.", Duration = 3})
+            end
+        end)
+        if not success then
+            Rayfield:Notify({Title = "Cabinet Error", Content = "Path invalid: " .. tostring(err), Duration = 3})
+        end
+    end,
+})
+
+-- BANK
+MiscTab:CreateSection("Bank")
+
+MiscTab:CreateButton({
+    Name = "Withdraw",
+    Callback = function()
+        local success, err = pcall(function()
+            local remote = GetRemote("Bank")
+            if not remote then error("Bank RemoteFunction is unavailable") end
+            remote:InvokeServer(false, 1)
+        end)
+        if success then
+            Rayfield:Notify({Title = "Bank", Content = "Withdraw successful.", Duration = 3})
+        else
+            Rayfield:Notify({Title = "Bank Error", Content = "Withdraw failed: " .. tostring(err), Duration = 3})
+        end
+    end,
+})
+
+MiscTab:CreateToggle({
+    Name = "Auto Deposit (Loop)",
+    CurrentValue = false,
+    Flag = "AutoDeposit",
+    Callback = function(Value)
+        DepositEnabled = Value
+        if Value then
+            if not GetRemote("Bank") then
+                Rayfield:Notify({Title = "Auto Deposit", Content = "Bank remote unavailable; waiting for it.", Duration = 3})
+            end
+            Rayfield:Notify({Title = "Auto Deposit ON", Content = "Looping deposit to bank.", Duration = 3})
+            task.spawn(function()
+                while DepositEnabled do
+                    pcall(function() local remote = GetRemote("Bank"); if remote then remote:InvokeServer(true, 1) end end)
+                    task.wait(0.5)
+                end
+            end)
+        else
+            Rayfield:Notify({Title = "Auto Deposit OFF", Content = "Stopped depositing.", Duration = 3})
+        end
+    end,
+})
+
+-- FAKE ITEMS
+MiscTab:CreateSection("Fake Items")
+
+MiscTab:CreateButton({
+    Name = "Fake Items",
+    Callback = function()
+        local success, err = pcall(function()
+            local total = FakeItems()
+            Rayfield:Notify({Title = "Fake Items", Content = total .. " items injected.", Duration = 4})
+        end)
+        if not success then
+            Rayfield:Notify({Title = "Fake Items Error", Content = tostring(err), Duration = 3})
+        end
+    end,
+})
+
+-- ARMOR STATS EDITOR
+MiscTab:CreateSection("Armor Stats Editor")
+
+local armorStatNames = GetArmorStatNames()
+SelectedArmorStat = armorStatNames[1] or nil
+
+ArmorStatDropdown = MiscTab:CreateDropdown({
+    Name = "Select Stat",
+    Options = #armorStatNames > 0 and armorStatNames or {"None Found"},
+    CurrentOption = {armorStatNames[1] or "None Found"},
+    Callback = function(Option)
+        SelectedArmorStat = Option[1]
+    end,
+})
+
+ArmorStatLiveLabel = MiscTab:CreateLabel("Current Value: --")
+
+MiscTab:CreateInput({
+    Name = "Set Stat Value",
+    PlaceholderText = "Enter new value...",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(Text)
+        if not SelectedArmorStat then
+            Rayfield:Notify({Title = "Armor Stats", Content = "No stat selected.", Duration = 3})
+            return
+        end
+        local armorStats = LP:FindFirstChild("ArmorStats")
+        if not armorStats then
+            Rayfield:Notify({Title = "Armor Stats", Content = "ArmorStats not found.", Duration = 3})
+            return
+        end
+        local stat = armorStats:FindFirstChild(SelectedArmorStat)
+        if not stat then
+            Rayfield:Notify({Title = "Armor Stats", Content = SelectedArmorStat .. " not found.", Duration = 3})
+            return
+        end
+        local numVal = tonumber(Text)
+        local success, err = pcall(function()
+            if numVal ~= nil then stat.Value = numVal else stat.Value = Text end
+        end)
+        if success then
+            Rayfield:Notify({Title = "Armor Stats", Content = SelectedArmorStat .. " set to: " .. tostring(stat.Value), Duration = 3})
+        else
+            Rayfield:Notify({Title = "Armor Stats Error", Content = tostring(err), Duration = 3})
+        end
+    end,
+})
+
+MiscTab:CreateButton({
+    Name = "Refresh Stat List",
+    Callback = function()
+        local newNames = GetArmorStatNames()
+        SelectedArmorStat = newNames[1] or nil
+        ArmorStatDropdown:Refresh(#newNames > 0 and newNames or {"None Found"}, true)
+        Rayfield:Notify({Title = "Armor Stats", Content = #newNames .. " stats found.", Duration = 3})
+    end,
+})
+
+task.spawn(function()
+    while task.wait(0.3) do
+        if not SelectedArmorStat then
+            ArmorStatLiveLabel:Set("Current Value: --")
+            continue
+        end
+        pcall(function()
+            local armorStats = LP:FindFirstChild("ArmorStats")
+            if armorStats then
+                local stat = armorStats:FindFirstChild(SelectedArmorStat)
+                if stat then
+                    ArmorStatLiveLabel:Set(SelectedArmorStat .. ": " .. tostring(stat.Value))
+                else
+                    ArmorStatLiveLabel:Set(SelectedArmorStat .. ": Not Found")
+                end
+            end
+        end)
+    end
+end)
+
+-- COOLDOWN REMOVER (Workspace)
+MiscTab:CreateSection("Cooldown Remover")
+
+MiscTab:CreateToggle({
+    Name = "CooldownRemover",
+    CurrentValue = false,
+    Flag = "AttackCDRemover",
+    Callback = function(Value)
+        AttackCDEnabled = Value
+        if Value then
+            Rayfield:Notify({Title = "CooldownRemover ON", Content = "Destroying Cooldown + ClientCooldown + Rolled in Workspace." .. LP.Name, Duration = 3})
+            task.spawn(function()
+                while AttackCDEnabled do
+                    pcall(function()
+                        local playerFolder = Workspace:FindFirstChild(LP.Name)
+                        if playerFolder then
+                            -- Destroy Cooldown
+                            local cd = playerFolder:FindFirstChild("Cooldown")
+                            if cd then cd:Destroy() end
+
+                            -- Destroy ClientCooldown
+                            local ccd = playerFolder:FindFirstChild("ClientCooldown")
+                            if ccd then ccd:Destroy() end
+
+                            -- Destroy Rolled
+                            local rd = playerFolder:FindFirstChild("Rolled")
+                            if rd then rd:Destroy() end
+
+                            -- Destroy Morline
+                            local ml = playerFolder:FindFirstChild("Morline")
+                            if ml then ml:Destroy() end
+
+                            -- Destroy Dive
+                            local dv = playerFolder:FindFirstChild("Dive")
+                            if dv then dv:Destroy() end
+
+                            -- Destroy ExplosionCooldown
+                            local ec = playerFolder:FindFirstChild("ExplosionCooldown")
+                            if ec then ec:Destroy() end
+                        end
+                    end)
+                    task.wait(0)
+                end
+            end)
+        else
+            Rayfield:Notify({Title = "CooldownRemover OFF", Content = "Stopped.", Duration = 3})
+        end
+    end,
+})
+
+-- PLAYER INSPECTOR
+MiscTab:CreateSection("Player Inspector")
+
+local playerList = GetPlayerList()
+InspectedPlayer = playerList[1] or nil
+
+PlayerDropdown = MiscTab:CreateDropdown({
+    Name = "Select Player",
+    Options = #playerList > 0 and playerList or {"No Players"},
+    CurrentOption = {playerList[1] or "No Players"},
+    Callback = function(Option)
+        InspectedPlayer = Option[1]
+    end,
+})
+
+MiscTab:CreateButton({
+    Name = "Refresh Player List",
+    Callback = function()
+        local newList = GetPlayerList()
+        InspectedPlayer = newList[1] or nil
+        PlayerDropdown:Refresh(#newList > 0 and newList or {"No Players"}, true)
+        Rayfield:Notify({Title = "Player List Refreshed", Content = #newList .. " players found.", Duration = 3})
+    end,
+})
+
+local LiveArmorLabel  = MiscTab:CreateLabel("Armor: --")
+local LiveHelmetLabel = MiscTab:CreateLabel("Helmet: --")
+local LiveAcc1Label   = MiscTab:CreateLabel("Acc 1: --")
+local LiveAcc2Label   = MiscTab:CreateLabel("Acc 2: --")
+local LiveAcc3Label   = MiscTab:CreateLabel("Acc 3: --")
+local LiveAcc4Label   = MiscTab:CreateLabel("Acc 4: --")
+local LiveAcc5Label   = MiscTab:CreateLabel("Acc 5: --")
+local LiveSkillLabel  = MiscTab:CreateLabel("Skills: --")
+
+task.spawn(function()
+    while task.wait(0.5) do
+        if not InspectedPlayer then continue end
+        local player = Players:FindFirstChild(InspectedPlayer)
+        if not player then
+            LiveArmorLabel:Set("Armor: Player not found")
+            continue
+        end
+        pcall(function()
+            LiveArmorLabel:Set("Armor: " .. BuildItemString(player.CharacterStats.Armor))
+        end)
+        pcall(function()
+            LiveHelmetLabel:Set("Helmet: " .. BuildItemString(player.CharacterStats.Helmet))
+        end)
+        local accLabels = {LiveAcc1Label, LiveAcc2Label, LiveAcc3Label, LiveAcc4Label, LiveAcc5Label}
+        for i = 1, 5 do
+            pcall(function()
+                local equipped = player:FindFirstChild("EquippedAccessories")
+                if equipped then
+                    local slot = equipped:FindFirstChild(tostring(i))
+                    if slot then
+                        accLabels[i]:Set("Acc " .. i .. ": " .. BuildItemString(slot))
+                    else
+                        accLabels[i]:Set("Acc " .. i .. ": Empty")
+                    end
+                end
+            end)
+        end
+        pcall(function()
+            local skillTree = player:FindFirstChild("SkillTree")
+            if skillTree then
+                local parts = {}
+                for _, skill in pairs(skillTree:GetChildren()) do
+                    local state = skill.Value == 1 and "Aced" or "Based"
+                    table.insert(parts, skill.Name .. ": " .. state)
+                end
+                LiveSkillLabel:Set("Skills: " .. (#parts > 0 and table.concat(parts, " | ") or "None"))
+            end
+        end)
+    end
+end)
+
+-- =====================
+--    REFERENCE TAB
+-- =====================
+-- This read-only catalogue is a snapshot, not a live inventory or stat source.
+local ReferenceTab = Window:CreateTab("Reference", 4483362458)
+local ReferenceCategories = {}
+local ReferenceNames = {}
+for category, group in pairs(ReferenceData) do
+    table.insert(ReferenceCategories, category)
+    local names = {}
+    for name in pairs(group.entries) do table.insert(names, name) end
+    table.sort(names)
+    ReferenceNames[category] = names
+end
+table.sort(ReferenceCategories)
+
+local ReferenceCategory = ReferenceCategories[1]
+local ReferenceSearch = ""
+local ReferenceEntryDropdown = nil
+local ReferencePathLabel = ReferenceTab:CreateLabel("Snapshot: " .. (ReferenceData[ReferenceCategory] and ReferenceData[ReferenceCategory].path or "Unavailable"))
+local ReferenceEntryLabel = ReferenceTab:CreateLabel("Select an entry to see its class")
+
+local function ReferenceResults()
+    local results = {}
+    local query = string.lower(ReferenceSearch)
+    for _, name in ipairs(ReferenceNames[ReferenceCategory] or {}) do
+        if query == "" or string.find(string.lower(name), query, 1, true) then
+            table.insert(results, name)
+        end
+    end
+    return results
+end
+
+local function RefreshReferenceResults()
+    local group = ReferenceData[ReferenceCategory]
+    ReferencePathLabel:Set("Snapshot: " .. (group and group.path or "Unavailable"))
+    ReferenceEntryLabel:Set("Select an entry to see its class")
+    if ReferenceEntryDropdown then
+        local names = ReferenceResults()
+        ReferenceEntryDropdown:Refresh(#names > 0 and names or {"No Results"}, true)
+    end
+end
+
+ReferenceTab:CreateDropdown({
+    Name = "Snapshot Category",
+    Options = ReferenceCategories,
+    CurrentOption = {ReferenceCategory},
+    Callback = function(option)
+        if option and ReferenceData[option[1]] then
+            ReferenceCategory = option[1]
+            RefreshReferenceResults()
+        end
+    end,
+})
+ReferenceTab:CreateInput({
+    Name = "Search Snapshot",
+    PlaceholderText = "Filter by name...",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(text)
+        ReferenceSearch = text or ""
+        RefreshReferenceResults()
+    end,
+})
+local InitialReferenceResults = ReferenceResults()
+ReferenceEntryDropdown = ReferenceTab:CreateDropdown({
+    Name = "Reference Entry",
+    Options = #InitialReferenceResults > 0 and InitialReferenceResults or {"No Results"},
+    CurrentOption = {InitialReferenceResults[1] or "No Results"},
+    Callback = function(option)
+        local group = ReferenceData[ReferenceCategory]
+        local name = option and option[1]
+        local classes = group and group.entries[name]
+        if not classes then
+            ReferenceEntryLabel:Set("No matching snapshot entry")
+            return
+        end
+        local details = {}
+        for className, count in pairs(classes) do
+            table.insert(details, className .. (count > 1 and (" × " .. count) or ""))
+        end
+        table.sort(details)
+        ReferenceEntryLabel:Set(name .. ": " .. table.concat(details, ", "))
+    end,
+})
+
+Rayfield:Notify({
+   Title = "God Mode Ready",
+   Content = "Fire Rate: Max | Range: 200 | Arrows: " .. #ArrowList .. " | NPCs: " .. #DialogNames,
+   Duration = 5
+})
