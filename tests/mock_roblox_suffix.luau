@@ -621,4 +621,84 @@ mockClock += 1
 replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 assert(fxRoot.AssemblyLinearVelocity.X == 50 and playedTracks[#playedTracks].played, "next trigger can retry")
 weskerButton()
+-- Reversible local appearance: unavailable templates, R15, sanitization,
+-- late descendants, respawn and original transparency restoration.
+local kaiToggle = controls["Kai Guy Appearance (Local, R6)"].config.Callback
+local kaiStatus = labels["Kai Guy appearance: disabled"]
+local names = {"Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg", "HumanoidRootPart"}
+local function appearanceCharacter(rig)
+    local model = node("PlayerCharacter", "Model")
+    local human = model:Add(node("Humanoid", "Humanoid"))
+    human.RigType = rig
+    for i, name in ipairs(names) do
+        local body = model:Add(node(name, "Part"))
+        body.Position = vector(i, 0, 0)
+        body.CFrame = CFrame.new(i, 0, 0)
+        body.LocalTransparencyModifier = 0.25
+    end
+    local face = model:FindFirstChild("Head"):Add(node("Face", "Decal"))
+    face.Transparency = 0.3
+    return model, face
+end
+local kaiCharacter, originalFace = appearanceCharacter(Enum.HumanoidRigType.R6)
+player.Character = kaiCharacter
+kaiToggle(true)
+runService.RenderStepped:Fire()
+assert(kaiStatus.text == "Kai Guy appearance: Kai Guy model unavailable")
+assert(kaiCharacter:FindFirstChild("Head").LocalTransparencyModifier == 0.25, "missing template must not hide avatar")
+local source = templateMobs:Add(node("Kai Guy", "Model"))
+local lastShell, shellScript
+function source:Clone()
+    local shell = node("Clone", "Model")
+    lastShell = shell
+    local human = shell:Add(node("Human", "Humanoid"))
+    for i, name in ipairs(names) do
+        local body = shell:Add(node(name, "Part"))
+        body.Position = vector(i, 0, 0)
+        body.CFrame = CFrame.new(i, 0, 0)
+    end
+    local scarf = shell:Add(node("Scarf", "Accessory"))
+    local handle = scarf:Add(node("Handle", "Part"))
+    handle.Position, handle.CFrame = vector(2, 0.3, 0), CFrame.new(2, 0.3, 0)
+    shellScript = shell:Add(node("MobModule", "LuaSourceContainer"))
+    return shell
+end
+mockClock += 1
+runService.RenderStepped:Fire()
+assert(kaiStatus.text == "Kai Guy appearance: active (local only)")
+assert(lastShell.Parent == workspace.CurrentCamera and shellScript.destroyed, "shell is local and source code is removed")
+assert(kaiCharacter:FindFirstChild("Head").LocalTransparencyModifier == 1 and originalFace.Transparency == 1)
+local shellHead = lastShell:FindFirstChild("Head")
+assert(shellHead.Anchored and not shellHead.CanCollide and not shellHead.CanTouch and not shellHead.CanQuery)
+local late = kaiCharacter:Add(node("NewHat", "Part"))
+late.LocalTransparencyModifier = 0.4
+kaiCharacter.DescendantAdded:Fire(late)
+assert(late.LocalTransparencyModifier == 1, "new clothing is hidden locally")
+local tool = kaiCharacter:Add(node("Sword", "Tool"))
+local handle = tool:Add(node("Handle", "Part"))
+handle.LocalTransparencyModifier = 0.6
+kaiCharacter.DescendantAdded:Fire(handle)
+assert(handle.LocalTransparencyModifier == 0.6, "equipped tools remain visible")
+kaiToggle(false)
+assert(lastShell.destroyed and kaiCharacter:FindFirstChild("Head").LocalTransparencyModifier == 0.25)
+assert(late.LocalTransparencyModifier == 0.4 and originalFace.Transparency == 0.3, "disable restores originals")
+local r15Character = appearanceCharacter(Enum.HumanoidRigType.R15)
+player.Character = r15Character
+kaiToggle(true)
+mockClock += 1
+runService.RenderStepped:Fire()
+assert(kaiStatus.text == "Kai Guy appearance: R6 character required")
+assert(r15Character:FindFirstChild("Head").LocalTransparencyModifier == 0.25)
+player.Character = kaiCharacter
+mockClock += 1
+runService.RenderStepped:Fire()
+local oldShell = lastShell
+assert(kaiStatus.text == "Kai Guy appearance: active (local only)")
+local nextCharacter = appearanceCharacter(Enum.HumanoidRigType.R6)
+player.Character = nextCharacter
+mockClock += 1
+runService.RenderStepped:Fire()
+assert(oldShell.destroyed and lastShell ~= oldShell and kaiCharacter:FindFirstChild("Head").LocalTransparencyModifier == 0.25, "respawn restores and rebuilds")
+kaiToggle(false)
+assert(nextCharacter:FindFirstChild("Head").LocalTransparencyModifier == 0.25)
 print("Roblox mock integration checks passed")

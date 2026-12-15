@@ -40,7 +40,7 @@ local function event()
 end
 local clonedParts = {}
 local function node(name, className)
-    local self = {Name = name, ClassName = className, children = {}, ChildAdded = event(), ChildRemoved = event(), Changed = event(), Parent = nil, Archivable = true, Transparency = 0}
+    local self = {Name = name, ClassName = className, children = {}, ChildAdded = event(), ChildRemoved = event(), DescendantAdded = event(), Changed = event(), Parent = nil, Archivable = true, Transparency = 0}
     if className == "IntValue" or className == "NumberValue" then self.Value = 0 end
     function self:Add(child)
         child.Parent = self
@@ -113,7 +113,7 @@ local npcs = workspace:Add(node("NPCs", "Folder"))
 local merchant = npcs:Add(node("Merchant", "Model"))
 local part = merchant:Add(node("HumanoidRootPart", "Part"))
 local prompt = part:Add(node("DialogClick", "ProximityPrompt"))
-local runService = {Heartbeat = event()}
+local runService = {Heartbeat = event(), RenderStepped = event()}
 local collectionService = {mobs = {}}
 function collectionService:GetTagged(tag)
     if tag == "Mob" then return self.mobs end
@@ -144,12 +144,13 @@ end}
 local Color3 = {fromRGB = function(r, g, b) return {r, g, b} end, new = function(r, g, b) return {r, g, b} end}
 local Vector3 = {new = vector}
 local cfMeta = {__mul = function(a, b) return setmetatable({left = a, right = b}, getmetatable(a)) end}
+cfMeta.__index = {ToObjectSpace = function(self, other) return setmetatable({source = self, target = other}, cfMeta) end}
 local CFrame = {
     new = function(x, y, z) return setmetatable({x = x, y = y, z = z}, cfMeta) end,
     Angles = function(x, y, z) return setmetatable({x = x, y = y, z = z}, cfMeta) end,
 }
 local TweenInfo = {new = function(duration) return {duration = duration} end}
-local Enum = {AnimationPriority = {Action = "Action"}, Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}, HumanoidRigType = {R6 = "R6", R15 = "R15"}}
+local Enum = {HumanoidDisplayDistanceType = {None = "None"}, AnimationPriority = {Action = "Action"}, Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}, HumanoidRigType = {R6 = "R6", R15 = "R15"}}
 local task = {threads = {}, delayed = {}}
 function task.delay(seconds, fn) table.insert(task.delayed, fn) end
 function task.spawn(fn)

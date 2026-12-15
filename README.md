@@ -13,6 +13,12 @@ The **Reference** tab searches names and Roblox classes from the two supplied bi
 
 The catalogue is informational. Gameplay controls use live objects instead of snapshot entries: arrows can be reloaded with **Refresh Arrows**, NPC dialog uses live `Workspace.NPCs` prompts and can be rescanned, and Bank/Roll/Block are resolved from live `ReplicatedStorage.Remotes` with their recorded classes checked. Missing folders or remotes do not block startup; looping controls wait for missing remotes to appear. The executor-specific features and external Rayfield dependency still need a compatible Roblox environment.
 
+## Kai Guy local appearance
+
+In the Misc tab, enable **Kai Guy Appearance (Local, R6)** to display a visual copy of the live `ReplicatedStorage.Mobs.Kai Guy` model over your character. This uses the current Kai Guy model, not `Kai GuyOld`. It keeps your real character and physics, locally hides its body and accessories, and leaves equipped tools visible. Turn it off to remove the copy and restore the previous local transparency values. The helper rebuilds on respawn and hides newly added appearance parts.
+
+Only your client is changed: other players are not expected to see it, and it does not grant equipment or abilities. The helper requires an R6 avatar and the live model to be available and cloneable. It follows your R6 body parts, so accessory placement and unusual scales or camera behavior can differ from the original NPC. It does not convert R15 to R6, and has not been tested in-game.
+
 ## Sandevistan local visual helper
 
 In the Combat tab, enable **Sandevistan Local FX**, equip Storm Boots through the game, and use your usual roll control. The helper watches for a short, fast displacement while the local accessory slots show Storm Boots, then creates a temporary cyan tint and a non-colliding afterimage. **Preview Sandevistan Local FX** shows the visual without requiring boots. Disabling the helper disconnects the movement listener and removes its active visuals.

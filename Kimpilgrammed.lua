@@ -2963,6 +2963,167 @@ MainTab:CreateToggle({
 -- =====================
 local MiscTab = Window:CreateTab("Misc", 4483362458)
 
+-- Local-only R6 visual shell: preserve the real character, equipment and physics.
+do
+    local partNames = {"Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg", "HumanoidRootPart"}
+    local status = MiscTab:CreateLabel("Kai Guy appearance: disabled")
+    local enabled, connection, addedConnection = false, nil, nil
+    local activeCharacter, shell, bindings, hidden = nil, nil, {}, {}
+    local nextAttempt = 0
+
+    local function restore()
+        Disconnect(addedConnection)
+        addedConnection = nil
+        for object, entry in pairs(hidden) do
+            pcall(function() object[entry.property] = entry.value end)
+        end
+        hidden = {}
+        if shell then pcall(function() shell:Destroy() end) end
+        shell, activeCharacter, bindings = nil, nil, {}
+    end
+
+    local function inTool(object, character)
+        local current = object
+        while current and current ~= character do
+            if current:IsA("Tool") then return true end
+            current = current.Parent
+        end
+        return false
+    end
+
+    local function hide(object, character)
+        if hidden[object] or inTool(object, character) then return end
+        local property
+        if object:IsA("BasePart") then property = "LocalTransparencyModifier"
+        elseif object:IsA("Decal") or object:IsA("Texture") then property = "Transparency" end
+        if property then
+            local ok, value = pcall(function() return object[property] end)
+            if ok then
+                hidden[object] = {property = property, value = value}
+                local applied = pcall(function() object[property] = 1 end)
+                if not applied then hidden[object] = nil end
+            end
+        end
+    end
+
+    local function prepare(character)
+        local human = character and character:FindFirstChildOfClass("Humanoid")
+        if not human then return false, "waiting for character" end
+        if human.RigType ~= Enum.HumanoidRigType.R6 then return false, "R6 character required" end
+        local targets = {}
+        for _, name in ipairs(partNames) do
+            local part = character:FindFirstChild(name)
+            if not part or not part:IsA("BasePart") then return false, "waiting for R6 body" end
+            targets[name] = part
+        end
+        local mobs = ReplicatedStorage:FindFirstChild("Mobs")
+        local template = mobs and mobs:FindFirstChild("Kai Guy")
+        if not template or not template:IsA("Model") then return false, "Kai Guy model unavailable" end
+        if not Workspace.CurrentCamera then return false, "camera unavailable" end
+        local model = template:Clone()
+        if not model then return false, "Kai Guy model cannot be cloned" end
+        shell = model -- ensure partial setup is also cleaned up if anything fails
+        model.Name = "KimpilKaiGuyLocal"
+        local sources = {}
+        for _, name in ipairs(partNames) do
+            local part = model:FindFirstChild(name)
+            if not part or not part:IsA("BasePart") then error("Kai Guy model missing " .. name) end
+            sources[name] = part
+        end
+        local mappings = {}
+        for _, object in ipairs(model:GetDescendants()) do
+            if object:IsA("BasePart") then
+                local nearest, distance
+                for _, name in ipairs(partNames) do
+                    local body = sources[name]
+                    if object == body then nearest = name; break end
+                    local d = (object.Position - body.Position).Magnitude
+                    if not distance or d < distance then nearest, distance = name, d end
+                end
+                table.insert(mappings, {part = object, target = targets[nearest], offset = sources[nearest].CFrame:ToObjectSpace(object.CFrame)})
+                object.Anchored = true
+                object.CanCollide, object.CanTouch, object.CanQuery = false, false, false
+                object.Massless = true
+            elseif object:IsA("LuaSourceContainer") or object:IsA("JointInstance") or object:IsA("WeldConstraint")
+                or object:IsA("Constraint") or object:IsA("Animator") or object:IsA("Sound")
+                or object:IsA("ParticleEmitter") or object:IsA("Trail") or object:IsA("Beam")
+                or object:IsA("Fire") or object:IsA("Smoke") or object:IsA("Sparkles")
+                or object:IsA("BillboardGui") or object:IsA("ProximityPrompt") then
+                object:Destroy()
+            elseif object:IsA("Humanoid") then
+                object.RequiresNeck = false
+                object.BreakJointsOnDeath = false
+                object.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+                object.PlatformStand = true
+            end
+        end
+        for _, item in ipairs(mappings) do item.part.CFrame = item.target.CFrame * item.offset end
+        model.Parent = Workspace.CurrentCamera
+        activeCharacter, bindings = character, mappings
+        for _, object in ipairs(character:GetDescendants()) do hide(object, character) end
+        addedConnection = character.DescendantAdded:Connect(function(object)
+            if enabled and activeCharacter == character then hide(object, character) end
+        end)
+        return true
+    end
+
+    MiscTab:CreateSection("Local Appearance")
+    MiscTab:CreateToggle({
+        Name = "Kai Guy Appearance (Local, R6)",
+        CurrentValue = false,
+        Flag = "KaiGuyAppearanceLocal",
+        Callback = function(value)
+            enabled = value == true
+            Disconnect(connection)
+            connection = nil
+            restore()
+            nextAttempt = 0
+            if not enabled then status:Set("Kai Guy appearance: disabled"); return end
+            status:Set("Kai Guy appearance: waiting for character")
+            connection = game:GetService("RunService").RenderStepped:Connect(function()
+                local character = LP.Character
+                if character ~= activeCharacter then
+                    if activeCharacter then restore() end
+                    if os.clock() < nextAttempt then return end
+                    nextAttempt = os.clock() + 0.5
+                    local ok, ready, reason = pcall(prepare, character)
+                    if not ok then
+                        restore()
+                        status:Set("Kai Guy appearance: setup failed")
+                        warn("Kai Guy appearance failed:", ready)
+                    elseif not ready then
+                        restore()
+                        status:Set("Kai Guy appearance: " .. reason)
+                    else
+                        status:Set("Kai Guy appearance: active (local only)")
+                    end
+                end
+                if activeCharacter then
+                    local ok, err = pcall(function()
+                        for _, item in ipairs(bindings) do
+                            if not item.target:IsDescendantOf(activeCharacter) then error("character body changed") end
+                            item.part.CFrame = item.target.CFrame * item.offset
+                        end
+                        for object, entry in pairs(hidden) do
+                            if object:IsDescendantOf(activeCharacter) and not inTool(object, activeCharacter) then
+                                object[entry.property] = 1
+                            else
+                                pcall(function() object[entry.property] = entry.value end)
+                                hidden[object] = nil
+                            end
+                        end
+                    end)
+                    if not ok then
+                        restore()
+                        status:Set("Kai Guy appearance: update failed")
+                        warn("Kai Guy appearance failed:", err)
+                    end
+                end
+            end)
+        end,
+    })
+end
+
 -- NPC DIALOG
 MiscTab:CreateSection("NPC Dialog")
 NPCCountLabel = MiscTab:CreateLabel("NPCs Found: " .. #DialogNames)
