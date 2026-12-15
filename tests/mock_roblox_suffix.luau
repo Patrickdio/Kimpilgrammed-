@@ -719,7 +719,7 @@ local band = helmetTemplates:Add(node("Martial Headband", "Model"))
 local bandMesh = band:Add(node("Mesh", "SpecialMesh"))
 bandMesh.MeshId = "http://www.roblox.com/asset/?id=20407184"
 local ownedArmor = player:Add(node("Armors", "Folder"))
-ownedArmor:Add(node("Martial Kai Gi", "StringValue"))
+local giItem = ownedArmor:Add(node("Martial Kai Gi", "BoolValue"))
 local finderToggle = controls["NPC Outfit Finder"].config.Callback
 local finderSearch = controls["Search Outfit Character"].config.Callback
 local finderSelect = controls["Outfit Character"].config.Callback
@@ -733,6 +733,84 @@ finderSelect({"Enemy: Kai Guy"})
 assert(armorMatch.text == "Armor matches: Martial Kai Gi [owned]")
 assert(helmetMatch.text == "Helmet matches: Martial Headband [not found]")
 assert(finderStatus.text == "Outfit finder: shared assets only | no changes made")
+local vanityStats = player:Add(node("CharacterStats", "Folder"))
+local vanityArmor = vanityStats:Add(node("VanityArmor", "StringValue"))
+vanityArmor.Value = "Old Armor"
+local vanityHelmet = vanityStats:Add(node("VanityHelmet", "StringValue"))
+vanityHelmet.Value = "Old Helmet"
+local vanityAccessories = player:Add(node("VanityAccessories", "Folder"))
+for i = 1, 5 do vanityAccessories:Add(node(tostring(i), "StringValue")) end
+local ownedHelmets = player:Add(node("Helmets", "Folder"))
+local helmetItem = ownedHelmets:Add(node("Martial Headband", "BoolValue"))
+local ownedAccessories = player:Add(node("Accessories", "Folder"))
+local accessoryTemplates = storage:Add(node("Accessories", "Folder"))
+local scarfRef = accessoryTemplates:Add(node("Winter Scarf", "Model"))
+local scarfMesh = scarfRef:Add(node("Mesh", "SpecialMesh"))
+scarfMesh.MeshId = "rbxassetid://99856331"
+local kaiScarf = source:Add(node("Scarf", "SpecialMesh"))
+kaiScarf.MeshId = scarfMesh.MeshId
+local scarfItem = ownedAccessories:Add(node("Winter Scarf", "BoolValue"))
+controls["Refresh Outfit Finder"].config.Callback()
+finderSearch("kai guy")
+finderSelect({"Enemy: Kai Guy"})
+local armorRemote = replacementRemotes:Add(node("Armor", "RemoteEvent"))
+local equipCalls = {}
+function armorRemote:FireServer(slot, item, options)
+    table.insert(equipCalls, {slot, item, options})
+    if slot == 1 then vanityArmor.Value = item.Name
+    elseif slot == 0 then vanityHelmet.Value = item.Name
+    elseif slot == 3 then vanityAccessories:FindFirstChild("1").Value = item.Name end
+end
+local equipOutfit = controls["Equip Matched Vanity (Confirm Twice)"].config.Callback
+local equipStatus = labels["Outfit vanity: select an outfit"]
+local threadsBefore = #task.threads
+equipOutfit()
+assert(#task.threads == threadsBefore and #equipCalls == 0 and equipStatus.text:find("Preview:", 1, true), "first press only previews")
+assert(equipStatus.text:find("Martial Kai Gi", 1, true) and equipStatus.text:find("Martial Headband", 1, true) and equipStatus.text:find("Winter Scarf", 1, true))
+equipOutfit()
+local equipThread = task.threads[#task.threads]
+assert(#task.threads == threadsBefore + 1)
+assert(task.step(equipThread) == 0.1 and #equipCalls == 1)
+assert(task.step(equipThread) == 0.1 and #equipCalls == 2)
+assert(task.step(equipThread) == 0.1 and #equipCalls == 3)
+task.step(equipThread)
+assert(equipStatus.text == "Outfit vanity: confirmed 3 / 3 items")
+assert(equipCalls[1][1] == 1 and equipCalls[1][2] == giItem and equipCalls[2][1] == 0 and equipCalls[2][2] == helmetItem and equipCalls[3][1] == 3 and equipCalls[3][2] == scarfItem)
+for _, call in ipairs(equipCalls) do assert(call[3].V == true and call[3].F == false, "requests must target vanity mode") end
+-- Requests with no replicated acknowledgement stop the sequence.
+vanityArmor.Value, vanityHelmet.Value = "Old Armor", "Old Helmet"
+vanityAccessories:FindFirstChild("1").Value = ""
+function armorRemote:FireServer(slot, item, options) table.insert(equipCalls, {slot, item, options}) end
+local beforeReject = #equipCalls
+equipOutfit()
+equipOutfit()
+local rejected = task.threads[#task.threads]
+task.step(rejected)
+mockClock += 4
+task.step(rejected)
+assert(#equipCalls == beforeReject + 1 and equipStatus.text:find("unconfirmed; stopped", 1, true), "unacknowledged requests must stop")
+-- Changing the selection during an unconfirmed request cancels remaining work.
+equipOutfit()
+equipOutfit()
+local cancelled = task.threads[#task.threads]
+local beforeCancel = #equipCalls
+task.step(cancelled)
+finderSearch("not found")
+task.step(cancelled)
+assert(#equipCalls == beforeCancel + 1 and equipStatus.text:find("cancelled", 1, true), "selection change should cancel follow-up requests")
+finderSearch("kai guy")
+finderSelect({"Enemy: Kai Guy"})
+-- A changed selection invalidates a preview without sending anything.
+equipOutfit()
+finderSearch("nonexistent")
+local beforeInvalid = #equipCalls
+equipOutfit()
+assert(#equipCalls == beforeInvalid and equipStatus.text == "Outfit vanity: select an outfit first")
+local gui = player:Add(node("PlayerGui", "PlayerGui"))
+local screen = gui:Add(node("ScreenGui", "ScreenGui"))
+local stylist = screen:Add(node("Character", "Frame"))
+controls["Open Capillus Stylist"].config.Callback()
+assert(stylist.Visible == true, "Capillus button must open the live character UI")
 finderSearch("nonexistent")
 assert(controls["Outfit Character"].options[1] == "No Results")
 finderToggle(false)

@@ -3124,10 +3124,12 @@ do
     })
 end
 
--- Read-only asset matcher. Does not change equipped items or appearance.
+-- Asset matcher and explicitly confirmed, best-effort vanity equip requests.
 do
     local enabled, entries, selection, query, dropdown = false, {}, nil, "", nil
     local result = MiscTab:CreateLabel("Outfit finder: disabled | no changes made")
+    local equipStatus = MiscTab:CreateLabel("Outfit vanity: select an outfit")
+    local plan, planSelection, equipToken, busy = nil, nil, 0, false
     local armorResult = MiscTab:CreateLabel("Armor matches: --")
     local headResult = MiscTab:CreateLabel("Helmet matches: --")
     local accessoryResult = MiscTab:CreateLabel("Accessory matches: --")
@@ -3202,7 +3204,7 @@ do
         end
         return false
     end
-    local function showMatches(model)
+    local function getScores(model)
         local scores = {Armors = {}, Helmets = {}, Accessories = {}, Hairs = {}, FaceDetails = {}}
         for key in pairs(assets(model)) do
             for _, candidate in ipairs(index[key] or {}) do
@@ -3210,14 +3212,22 @@ do
                 group[candidate.name] = (group[candidate.name] or 0) + 1
             end
         end
+        return scores
+    end
+    local function sortedCandidates(scores, group)
+        local candidates = {}
+        for name, score in pairs(scores[group]) do
+            table.insert(candidates, {name = name, score = score})
+        end
+        table.sort(candidates, function(a, b)
+            return a.score > b.score or (a.score == b.score and a.name < b.name)
+        end)
+        return candidates
+    end
+    local function showMatches(model)
+        local scores = getScores(model)
         local function summary(group)
-            local candidates = {}
-            for name, score in pairs(scores[group]) do
-                table.insert(candidates, {name = name, score = score})
-            end
-            table.sort(candidates, function(a, b)
-                return a.score > b.score or (a.score == b.score and a.name < b.name)
-            end)
+            local candidates = sortedCandidates(scores, group)
             local out = {}
             for i = 1, math.min(5, #candidates) do
                 local name = candidates[i].name
@@ -3232,9 +3242,13 @@ do
         hairResult:Set("Hair matches: " .. summary("Hairs"))
         faceResult:Set("Face detail matches: " .. summary("FaceDetails"))
         result:Set("Outfit finder: shared assets only | no changes made")
+        equipStatus:Set("Outfit vanity: press equip to preview")
     end
     local function refresh()
         entries = {}
+        plan, planSelection = nil, nil
+        equipToken += 1
+        equipStatus:Set("Outfit vanity: select an outfit")
         local mobFolder = ReplicatedStorage:FindFirstChild("Mobs")
         local npcFolder = Workspace:FindFirstChild("NPCs")
         for _, pair in ipairs({{"Enemy", mobFolder}, {"NPC", npcFolder}}) do
@@ -3253,9 +3267,9 @@ do
         armorResult:Set("Armor matches: --"); headResult:Set("Helmet matches: --")
         accessoryResult:Set("Accessory matches: --"); hairResult:Set("Hair matches: --"); faceResult:Set("Face detail matches: --")
         if dropdown then dropdown:Refresh(#names > 0 and names or {"No Results"}, true) end
-        result:Set("Outfit finder: " .. #names .. " models | select one (read-only)")
+        result:Set("Outfit finder: " .. #names .. " models | select one to preview")
     end
-    MiscTab:CreateSection("NPC Outfit Finder (Read-only)")
+    MiscTab:CreateSection("NPC Outfit Finder")
     MiscTab:CreateToggle({
         Name = "NPC Outfit Finder",
         CurrentValue = false,
@@ -3267,6 +3281,9 @@ do
                 if not ok then result:Set("Outfit finder: scan failed"); warn("Outfit finder failed:", err) end
             else
                 entries, index, selection = {}, {}, nil
+                plan, planSelection = nil, nil
+                equipToken += 1
+                equipStatus:Set("Outfit vanity: finder disabled")
                 if dropdown then dropdown:Refresh({"No Results"}, true) end
                 result:Set("Outfit finder: disabled | no changes made")
                 armorResult:Set("Armor matches: --"); headResult:Set("Helmet matches: --")
@@ -3289,6 +3306,8 @@ do
         CurrentOption = {"No Results"},
         Callback = function(option)
             selection = option and option[1]
+            plan, planSelection = nil, nil
+            equipToken += 1
             local model = enabled and entries[selection]
             if not model then return end
             local ok, err = pcall(showMatches, model)
@@ -3303,6 +3322,116 @@ do
             if not ok then result:Set("Outfit finder: scan failed"); warn("Outfit finder failed:", err) end
         end,
     })
+    local function vanityContains(group, name)
+        if group == "Accessories" then
+            local list = LP:FindFirstChild("VanityAccessories")
+            if not list then return nil end
+            for _, item in ipairs(list:GetChildren()) do
+                if item:IsA("ValueBase") and item.Value == name then return true end
+            end
+            return false
+        end
+        local stats = LP:FindFirstChild("CharacterStats")
+        local value = stats and stats:FindFirstChild(group == "Armors" and "VanityArmor" or "VanityHelmet")
+        if not value or not value:IsA("ValueBase") then return nil end
+        return value.Value == name
+    end
+    local function createPlan(model)
+        local scores, actions = getScores(model), {}
+        for _, group in ipairs({"Armors", "Helmets", "Accessories"}) do
+            local folder = LP:FindFirstChild(group)
+            local count = 0
+            if folder then
+                for _, candidate in ipairs(sortedCandidates(scores, group)) do
+                    local item = folder:FindFirstChild(candidate.name)
+                    local current = vanityContains(group, candidate.name)
+                    -- Follow the game's equipment list: actual inventory BoolValues only.
+                    if item and item:IsA("BoolValue") and current == false then
+                        table.insert(actions, {group = group, name = candidate.name, slot = group == "Armors" and 1 or group == "Helmets" and 0 or 3})
+                        count += 1
+                        if count >= (group == "Accessories" and 5 or 1) then break end
+                    end
+                end
+            end
+        end
+        return actions
+    end
+    local function describePlan(actions)
+        local names = {}
+        for _, action in ipairs(actions) do table.insert(names, action.group .. ": " .. action.name) end
+        return table.concat(names, " | ")
+    end
+    MiscTab:CreateButton({
+        Name = "Equip Matched Vanity (Confirm Twice)",
+        Callback = function()
+            if busy then equipStatus:Set("Outfit vanity: request in progress"); return end
+            local model = enabled and selection and entries[selection]
+            if not model then equipStatus:Set("Outfit vanity: select an outfit first"); return end
+            local remote = GetRemote("Armor")
+            if not remote then equipStatus:Set("Outfit vanity: Armor remote unavailable"); return end
+            if not plan or planSelection ~= selection then
+                local ok, actions = pcall(createPlan, model)
+                if not ok then equipStatus:Set("Outfit vanity: cannot inspect inventory"); return end
+                if #actions == 0 then equipStatus:Set("Outfit vanity: no new inventory matches or vanity data missing"); return end
+                plan, planSelection = actions, selection
+                equipStatus:Set("Preview: " .. describePlan(plan) .. " | replaces vanity; no auto-restore | press again to request")
+                return
+            end
+            local actions, selected, token = plan, selection, equipToken
+            plan, planSelection = nil, nil
+            busy = true
+            equipStatus:Set("Outfit vanity: requesting " .. #actions .. " items")
+            task.spawn(function()
+                local completed = {}
+                local ok, message = pcall(function()
+                    for _, action in ipairs(actions) do
+                        if token ~= equipToken or not enabled or selection ~= selected then return "cancelled" end
+                        if GetRemote("Armor") ~= remote then return "remote changed; stopped" end
+                        local folder = LP:FindFirstChild(action.group)
+                        local item = folder and folder:FindFirstChild(action.name)
+                        if not item or not item:IsA("BoolValue") then return action.name .. " no longer in inventory; stopped" end
+                        local current = vanityContains(action.group, action.name)
+                        if current == nil then return "vanity state unavailable; stopped" end
+                        if not current then
+                            remote:FireServer(action.slot, item, {V = true, F = false})
+                            local deadline = os.clock() + 3
+                            repeat
+                                task.wait(0.1)
+                                if token ~= equipToken or not enabled or selection ~= selected then return "cancelled; check vanity" end
+                                current = vanityContains(action.group, action.name)
+                                if current == nil then return "vanity state unavailable; stopped" end
+                            until current or os.clock() >= deadline
+                            if not current then return action.name .. " unconfirmed; stopped" end
+                        end
+                        table.insert(completed, action)
+                        -- Stop if a later accessory request displaced an earlier match.
+                        for _, previous in ipairs(completed) do
+                            if not vanityContains(previous.group, previous.name) then return "previous match replaced; stopped" end
+                        end
+                    end
+                    return "confirmed " .. #completed .. " / " .. #actions .. " items"
+                end)
+                busy = false
+                equipStatus:Set("Outfit vanity: " .. (ok and message or "request failed; check vanity"))
+                if not ok then warn("Outfit vanity failed:", message) end
+            end)
+        end,
+    })
+    MiscTab:CreateButton({
+        Name = "Open Capillus Stylist",
+        Callback = function()
+            local gui = LP:FindFirstChild("PlayerGui")
+            local screen = gui and gui:FindFirstChild("ScreenGui")
+            local characterUI = screen and screen:FindFirstChild("Character")
+            local opened = characterUI and pcall(function() characterUI.Visible = true end)
+            if opened then
+                equipStatus:Set("Outfit vanity: stylist opened (manual customization)")
+            else
+                equipStatus:Set("Outfit vanity: stylist UI unavailable")
+            end
+        end,
+    })
+
 end
 
 -- NPC DIALOG
