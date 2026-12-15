@@ -2037,10 +2037,11 @@ MainTab:CreateButton({
 -- This does not create server-side invulnerability or send an ability request.
 do
     local CONFIG = {
-        LeanAngle = 68,
+        DashSpeed = 50,
+        LeanAngle = 48,
         AfterimageColor = Color3.fromRGB(100, 5, 12),
-        Duration = 0.42,
-        TrailInterval = 0.06,
+        Duration = 0.25,
+        TrailInterval = 0.04,
         FadeTime = 0.3,
     }
     MainTab:CreateSection("Wesker Dodge")
@@ -2116,18 +2117,22 @@ do
         local token = generation
         busy = true
         local ok, err = pcall(function()
-            -- Root offsets are in root-part space, rather than the motor's
-            -- rotated rest frame, so R6 and R15 both lean behind the character.
-            local lean = CFrame.new(0, -0.55, 0.6) * CFrame.Angles(math.rad(CONFIG.LeanAngle), 0, math.rad(-12))
+            local move = humanoid.MoveDirection
+            local flat = Vector3.new(move.X, 0, move.Z)
+            local direction = flat.Magnitude > 0.05 and flat.Unit or -root.CFrame.LookVector
+            direction = Vector3.new(direction.X, 0, direction.Z)
+            if direction.Magnitude > 0.05 then direction = direction.Unit end
+            local sideways = direction:Dot(root.CFrame.RightVector) < 0 and -1 or 1
+            local angle = math.rad(CONFIG.LeanAngle)
             local offsets = {
-                RootJoint = lean,
-                Root = lean,
-                Waist = CFrame.Angles(math.rad(15), 0, math.rad(-8)),
-                Neck = CFrame.Angles(math.rad(-35), math.rad(22), math.rad(8)),
-                ["Right Shoulder"] = CFrame.Angles(math.rad(-65), 0, math.rad(30)),
-                RightShoulder = CFrame.Angles(math.rad(-65), 0, math.rad(30)),
-                ["Left Shoulder"] = CFrame.Angles(math.rad(22), 0, math.rad(-18)),
-                LeftShoulder = CFrame.Angles(math.rad(22), 0, math.rad(-18)),
+                RootJoint = CFrame.Angles(math.rad(10), 0, sideways * angle),
+                Root = CFrame.Angles(math.rad(10), 0, sideways * angle),
+                Waist = CFrame.Angles(math.rad(-8), 0, sideways * angle * 0.35),
+                Neck = CFrame.Angles(0, sideways * math.rad(30), -sideways * angle * 0.35),
+                ["Right Shoulder"] = CFrame.Angles(math.rad(-35), 0, math.rad(20)),
+                RightShoulder = CFrame.Angles(math.rad(-35), 0, math.rad(20)),
+                ["Left Shoulder"] = CFrame.Angles(math.rad(15), 0, math.rad(-12)),
+                LeftShoulder = CFrame.Angles(math.rad(15), 0, math.rad(-12)),
             }
             local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
             for _, joint in ipairs(character:GetDescendants()) do
@@ -2136,11 +2141,12 @@ do
                     local original = joint.C0
                     local item = {joint = joint, original = original}
                     table.insert(pose, item)
-                    local target = (joint.Name == "Root" or joint.Name == "RootJoint") and (offset * original) or (original * offset)
-                    item.tween = game:GetService("TweenService"):Create(joint, TweenInfo.new(0.08), {C0 = target})
+                    item.tween = game:GetService("TweenService"):Create(joint, TweenInfo.new(0.06), {C0 = original * offset})
                     item.tween:Play()
                 end
             end
+            local velocity = root.AssemblyLinearVelocity
+            root.AssemblyLinearVelocity = Vector3.new(direction.X * CONFIG.DashSpeed, velocity.Y, direction.Z * CONFIG.DashSpeed)
             for index = 0, math.floor((CONFIG.Duration - 0.001) / CONFIG.TrailInterval) do
                 task.delay(index * CONFIG.TrailInterval, function()
                     if enabled and generation == token and LP.Character == character then
@@ -2164,7 +2170,7 @@ do
                 end
             end)
         end)
-        if ok then label:Set("Wesker Dodge: triggered | visual only")
+        if ok then label:Set("Wesker Dodge: triggered | local visuals, i-frames unconfirmed")
         else
             clearEffects()
             label:Set("Wesker Dodge: animation failed")

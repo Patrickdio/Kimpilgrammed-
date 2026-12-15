@@ -388,7 +388,7 @@ StopMultiCooldownRemover()
 local laterTechnique = statuses:Add(node("TechniqueCooldown", "Folder"))
 assert(not laterTechnique.destroyed)
 
--- Wesker observes status gains and duration increases, not decay or motion.
+-- Wesker observes status gains and duration increases, not decay.
 local weskerButton = controls["Wesker Dodge"].config.Callback
 local weskerLabel = labels["Wesker Dodge: disabled"]
 local oldRally = statuses:Add(node("RallyMana", "IntValue"))
@@ -410,8 +410,8 @@ oldRally.Changed:Fire(2)
 assert(#task.delayed == trailStart, "other statuses and ordinary decay must not trigger")
 oldRally.Value = 3
 oldRally.Changed:Fire(3)
-assert(fxRoot.AssemblyLinearVelocity.X == 3 and fxRoot.AssemblyLinearVelocity.Y == -4 and fxRoot.AssemblyLinearVelocity.Z == 2, "visual dodge must not move the character")
-assert(r6Joint.C0 ~= initialC0 and weskerLabel.text == "Wesker Dodge: triggered | visual only")
+assert(fxRoot.AssemblyLinearVelocity.X == 50 and fxRoot.AssemblyLinearVelocity.Y == -4 and fxRoot.AssemblyLinearVelocity.Z == 0, "dodge should use movement direction and preserve vertical velocity")
+assert(r6Joint.C0 ~= initialC0 and weskerLabel.text == "Wesker Dodge: triggered | local visuals, i-frames unconfirmed")
 assert(#task.delayed == trailStart + 8, "seven trail frames and pose recovery should be scheduled")
 task.delayed[trailStart + 1]()
 local weskerFolder = createdInstances[#createdInstances]
@@ -428,6 +428,7 @@ assert(#task.delayed == delayedCount + 8 and r6Joint.C0 ~= initialC0, "queued re
 task.delayed[delayedCount + 8]()
 assert(r6Joint.C0 == initialC0, "R6 joints restore after queued pose")
 ownHumanoid.RigType = Enum.HumanoidRigType.R15
+ownHumanoid.MoveDirection = vector(0, 0, 0)
 local waist = fxTorso:Add(node("Waist", "Motor6D"))
 local waistC0 = CFrame.Angles(0, 0, 0)
 waist.C0 = waistC0
@@ -435,7 +436,7 @@ oldRally.Value = 1
 oldRally.Changed:Fire(1)
 oldRally.Value = 3
 oldRally.Changed:Fire(3)
-assert(waist.C0 ~= waistC0 and fxRoot.AssemblyLinearVelocity.Z == 2, "R15 waist and no directional movement")
+assert(waist.C0 ~= waistC0 and fxRoot.AssemblyLinearVelocity.Z == 50 and fxRoot.AssemblyLinearVelocity.Y == -4, "R15 waist and backward fallback")
 weskerButton()
 assert(waist.C0 == waistC0 and r6Joint.C0 == initialC0 and weskerFolder.destroyed, "disable restores joints and visuals")
 local disabledCount = #task.delayed
