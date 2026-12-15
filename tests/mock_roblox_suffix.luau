@@ -827,6 +827,7 @@ smile.Texture = "rbxassetid://880"
 local other = node("Other", "Player")
 local otherCharacter, otherFace = appearanceCharacter(Enum.HumanoidRigType.R6)
 otherFace.Texture = smile.Texture
+otherFace.Color3 = Color3.fromRGB(2, 4, 6)
 other.Character = otherCharacter
 local otherStats = other:Add(node("CharacterStats", "Folder"))
 local function stat(parent, name, class, value)
@@ -867,7 +868,7 @@ function hairRemote:FireServer(code, value)
 end
 function dyeRemote:FireServer(code, value, tx)
     table.insert(dyeCalls, {code, value, tx})
-    local item = ({[0] = vanityHelmet, [1] = vanityArmor, [2] = ownSlot})[code]
+    local item = ({[0] = vanityHelmet, [1] = vanityArmor, [2] = ownSlot, [3] = vanityAccessories:FindFirstChild("2")})[code]
     assert(item, "unexpected Dye slot")
     item:SetAttribute("Dye", value); item:SetAttribute("TX", tx)
 end
@@ -878,6 +879,7 @@ finderSelect({"Player: Other"})
 assert(labels["Hair matches: --"].text:find("MessyHair", 1, true))
 assert(labels["Face detail matches: --"].text:find("Face: Smile", 1, true))
 assert(labels["Outfit colors: --"].text:find("220,180,140", 1, true))
+assert(labels["Face tint: --"].text:find("RGB 2,4,6 (visual only", 1, true))
 local callsBefore = #hairCalls + #dyeCalls
 equipOutfit()
 assert(#hairCalls + #dyeCalls == callsBefore and equipStatus.text:find("Dye Martial Kai Gi", 1, true), "preview contains dyes without sending")
@@ -896,6 +898,35 @@ assert(ownHair.Value == "MessyHair" and ownFace.Value == "Smile" and ownSkin.Val
 assert(dyeCalls[1][1] == 1 and dyeCalls[1][2] == armorColor and dyeCalls[1][3] == false)
 assert(dyeCalls[2][1] == 0 and dyeCalls[2][2] == helmetColor and dyeCalls[2][3] == true)
 assert(dyeCalls[3][1] == 2 and dyeCalls[3][2] == scarfColor)
+assert(labels["Outfit dye colors: --"].text:find("Slot 1 Winter Scarf: RGB 34,56,78", 1, true))
+-- Duplicate names must use the matching source and destination slots.
+local targetSlot2 = stat(targetVanity, "2", "StringValue", "Winter Scarf")
+local secondScarfColor = Color3.fromRGB(90, 80, 70)
+targetSlot2:SetAttribute("Dye", secondScarfColor)
+targetSlot2:SetAttribute("TX", false)
+local ownSlot2 = vanityAccessories:FindFirstChild("2")
+finderSelect({"Player: Other"})
+local beforeAmbiguous = #dyeCalls
+equipOutfit()
+assert(#dyeCalls == beforeAmbiguous and equipStatus.text == "Outfit vanity: no new usable matches or appearance data missing", "missing duplicate destination must be skipped")
+ownSlot2.Value = "Winter Scarf"
+finderSelect({"Player: Other"})
+equipOutfit()
+assert(equipStatus.text:find("Winter Scarf (source slot 2): RGB 90,80,70", 1, true))
+equipOutfit()
+local duplicateThread = task.threads[#task.threads]
+assert(task.step(duplicateThread) == 0.1)
+task.step(duplicateThread)
+assert(dyeCalls[#dyeCalls][1] == 3 and ownSlot2:GetAttribute("Dye") == secondScarfColor, "second duplicate uses second destination slot")
+assert(ownSlot:GetAttribute("Dye") == scarfColor, "first duplicate's dye remains unchanged")
+-- A one-unit RGB difference is a real change, not a match.
+local offByOne = Color3.fromRGB(13, 34, 56)
+targetArmor:SetAttribute("Dye", offByOne)
+equipOutfit(); equipOutfit()
+local oneUnitThread = task.threads[#task.threads]
+assert(task.step(oneUnitThread) == 0.1)
+task.step(oneUnitThread)
+assert(dyeCalls[#dyeCalls][1] == 1 and vanityArmor:GetAttribute("Dye") == offByOne)
 -- Source respawning after preview invalidates it before any request.
 ownHair.Value = "OldHair"
 equipOutfit()
@@ -923,6 +954,8 @@ namedFace.Texture = "rbxassetid://42"
 local namedHair = source:Add(node("MessyHairStyle", "Accessory"))
 local namedHandle = namedHair:Add(node("Handle", "Part"))
 namedHandle.Color = Color3.fromRGB(10, 20, 30)
+local namedMesh = namedHandle:Add(node("Mesh", "SpecialMesh"))
+namedMesh.MeshId, namedMesh.TextureId, namedMesh.VertexColor = "rbxassetid://99999", "rbxassetid://44", vector(0.5, 1, 1)
 kaiShirt.Color3 = Color3.fromRGB(31, 41, 51)
 local npcBand = npcHead:Add(node("Band", "Part"))
 npcBand.Color = Color3.fromRGB(61, 71, 81)
@@ -939,6 +972,7 @@ equipOutfit()
 assert(equipStatus.text:find("Dye Martial Kai Gi: RGB 31,41,51 (shirt tint estimate)", 1, true))
 assert(equipStatus.text:find("Dye Martial Headband: RGB 61,71,81 (part tint estimate)", 1, true))
 assert(equipStatus.text:find("Hair: MessyHair (name estimate)", 1, true))
+assert(equipStatus.text:find("HairColor: RGB 5,20,30", 1, true), "textured hair tint includes vertex color")
 assert(equipStatus.text:find("Face: Smiling (name estimate)", 1, true))
 equipOutfit()
 local npcThread = task.threads[#task.threads]

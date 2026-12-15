@@ -3136,6 +3136,8 @@ do
     local hairResult = MiscTab:CreateLabel("Hair matches: --")
     local faceResult = MiscTab:CreateLabel("Face detail matches: --")
     local colorResult = MiscTab:CreateLabel("Outfit colors: --")
+    local dyeResult = MiscTab:CreateLabel("Outfit dye colors: --")
+    local faceColorResult = MiscTab:CreateLabel("Face tint: --")
     local index = {}
 
     local function asset(value)
@@ -3214,6 +3216,23 @@ do
         end
         return false
     end
+    local function visibleAccessory(player, slot)
+        local vanity = player and player:FindFirstChild("VanityAccessories")
+        local equipped = player and player:FindFirstChild("EquippedAccessories")
+        local v = vanity and vanity:FindFirstChild(tostring(slot))
+        if v and v:IsA("ValueBase") and v.Value ~= "" then return v end
+        local e = equipped and equipped:FindFirstChild(tostring(slot))
+        if e and e:IsA("ValueBase") and e.Value ~= "" then return e end
+        return nil
+    end
+    local function visibleAccessoryCount(player, name)
+        local count = 0
+        for slot = 1, 5 do
+            local v = visibleAccessory(player, slot)
+            if v and v.Value == name then count += 1 end
+        end
+        return count
+    end
     local function getScores(model, player)
         local scores = {Armors = {}, Helmets = {}, Accessories = {}, Hairs = {}, Faces = {}, FaceDetails = {}}
         local head = model:FindFirstChild("Head")
@@ -3236,14 +3255,11 @@ do
                 local folder = ReplicatedStorage:FindFirstChild(pair[1])
                 if value and value:IsA("ValueBase") and folder and folder:FindFirstChild(value.Value) then scores[pair[1]][value.Value] = 10000 end
             end
-            local equipped = player:FindFirstChild("EquippedAccessories")
-            local vanity = player:FindFirstChild("VanityAccessories")
             local folder = ReplicatedStorage:FindFirstChild("Accessories")
-            if equipped and folder then
-                for _, item in ipairs(equipped:GetChildren()) do
-                    local v = vanity and vanity:FindFirstChild(item.Name)
-                    local value = v and v:IsA("ValueBase") and v.Value ~= "" and v or item
-                    if value:IsA("ValueBase") and folder:FindFirstChild(value.Value) then scores.Accessories[value.Value] = 10000 end
+            if folder then
+                for slot = 1, 5 do
+                    local value = visibleAccessory(player, slot)
+                    if value and folder:FindFirstChild(value.Value) then scores.Accessories[value.Value] = 10000 end
                 end
             end
         end
@@ -3258,6 +3274,20 @@ do
             return a.score > b.score or (a.score == b.score and a.name < b.name)
         end)
         return candidates
+    end
+    local function meshTint(part, mesh)
+        if not part or not part:IsA("BasePart") or typeof(part.Color) ~= "Color3" then return nil, false end
+        if mesh and mesh:IsA("SpecialMesh") and type(mesh.TextureId) == "string" and mesh.TextureId ~= "" then
+            local vertex = mesh.VertexColor
+            if typeof(vertex) == "Vector3" then
+                return Color3.new(part.Color.R * math.clamp(vertex.X, 0, 1), part.Color.G * math.clamp(vertex.Y, 0, 1), part.Color.B * math.clamp(vertex.Z, 0, 1)), true
+            end
+            return part.Color, true
+        end
+        if mesh and mesh:IsA("MeshPart") then
+            return part.Color, type(mesh.TextureID) == "string" and mesh.TextureID ~= ""
+        end
+        return part.Color, false
     end
     local function appearance(entry, model, scores)
         local info = {}
@@ -3371,7 +3401,11 @@ do
             for _, obj in ipairs(model:GetChildren()) do
                 if obj:IsA("Accessory") and obj.Name:lower():find("hair", 1, true) then
                     local handle = obj:FindFirstChild("Handle")
-                    if handle and handle:IsA("BasePart") and typeof(handle.Color) == "Color3" then info.HairColor = handle.Color; break end
+                    if handle and handle:IsA("BasePart") then
+                        local mesh = handle:FindFirstChildOfClass("SpecialMesh")
+                        local color = meshTint(handle, mesh)
+                        if color then info.HairColor = color; break end
+                    end
                 end
             end
         end
@@ -3379,7 +3413,9 @@ do
     end
     local function sameValue(a, b)
         if typeof(a) == "Color3" and typeof(b) == "Color3" then
-            return math.abs(a.R - b.R) <= 1/255 and math.abs(a.G - b.G) <= 1/255 and math.abs(a.B - b.B) <= 1/255
+            return math.round(a.R * 255) == math.round(b.R * 255)
+                and math.round(a.G * 255) == math.round(b.G * 255)
+                and math.round(a.B * 255) == math.round(b.B * 255)
         end
         return a == b
     end
@@ -3408,13 +3444,48 @@ do
         local parts = {}
         for _, name in ipairs({"Face", "Eyes", "Mouth", "Brows"}) do if info[name] then table.insert(parts, name .. ": " .. info[name]) end end
         faceResult:Set("Face detail matches: " .. (#parts > 0 and (table.concat(parts, ", ") .. (info.faceSource and " (name estimate)" or "")) or "none identified; no safe visual estimate"))
+        local colors = {}
+        for _, fieldName in ipairs({"HairColor", "HairColor2", "SkinColor"}) do
+            local value = info[fieldName]
+            if value then table.insert(colors, fieldName .. " RGB " .. rgb(value) .. (fieldName == "SkinColor" and info.skinSource and " (estimate)" or "")) end
+        end
+        colorResult:Set("Outfit colors: " .. (#colors > 0 and table.concat(colors, " | ") or "unavailable"))
         local head = model:FindFirstChild("Head")
-        local stats = entry.player and entry.player:FindFirstChild("CharacterStats")
-        local skin = stats and stats:FindFirstChild("SkinColor")
-        local color = skin and skin:IsA("Color3Value") and skin.Value or (head and head:IsA("BasePart") and head.Color)
-        if typeof(color) == "Color3" then
-            colorResult:Set(string.format("Outfit colors: skin RGB %d,%d,%d%s", math.round(color.R * 255), math.round(color.G * 255), math.round(color.B * 255), skin and " (player stats)" or " (head estimate)"))
-        else colorResult:Set("Outfit colors: skin unavailable") end
+        local faceColor
+        if head then
+            for _, decal in ipairs(head:GetDescendants()) do
+                if (decal:IsA("Decal") or decal:IsA("Texture")) and typeof(decal.Color3) == "Color3" then
+                    local id = asset(decal.Texture)
+                    local facial = decal.Name:lower() == "face" or (info.Face and decal.Name:lower() == info.Face:lower())
+                    for _, candidate in ipairs(id and index["face:" .. id] or {}) do
+                        if candidate.group == "Faces" or candidate.group == "FaceDetails" then facial = true; break end
+                    end
+                    if facial then faceColor = decal.Color3; break end
+                end
+            end
+        end
+        faceColorResult:Set("Face tint: " .. (faceColor and ("RGB " .. rgb(faceColor) .. " (visual only; no supported tint request)") or "unavailable; no supported tint request"))
+        local dyeText = {}
+        if entry.player then
+            local sourceStats = entry.player:FindFirstChild("CharacterStats")
+            for _, item in ipairs({{"Armor", "VanityArmor", "Armor"}, {"Helmet", "VanityHelmet", "Helmet"}}) do
+                local vanity = sourceStats and sourceStats:FindFirstChild(item[2])
+                local normal = sourceStats and sourceStats:FindFirstChild(item[3])
+                local value = vanity and vanity:IsA("ValueBase") and vanity.Value ~= "" and vanity or normal
+                if value and value:IsA("ValueBase") and value.Value ~= "" then
+                    local dye = value:GetAttribute("Dye")
+                    table.insert(dyeText, item[1] .. " " .. value.Value .. ": " .. (typeof(dye) == "Color3" and ("RGB " .. rgb(dye)) or dye == nil and "undyed" or "unknown"))
+                end
+            end
+            for slot = 1, 5 do
+                local value = visibleAccessory(entry.player, slot)
+                if value then
+                    local dye = value:GetAttribute("Dye")
+                    table.insert(dyeText, "Slot " .. slot .. " " .. value.Value .. ": " .. (typeof(dye) == "Color3" and ("RGB " .. rgb(dye)) or dye == nil and "undyed" or "unknown"))
+                end
+            end
+        end
+        dyeResult:Set("Outfit dye colors: " .. (#dyeText > 0 and table.concat(dyeText, " | ") or "not available from source stats"))
         result:Set("Outfit finder: shared assets only | no changes made")
         equipStatus:Set("Outfit vanity: press equip to preview")
     end
@@ -3442,7 +3513,7 @@ do
         table.sort(names)
         selection = nil
         armorResult:Set("Armor matches: --"); headResult:Set("Helmet matches: --")
-        accessoryResult:Set("Accessory matches: --"); hairResult:Set("Hair matches: --"); faceResult:Set("Face detail matches: --"); colorResult:Set("Outfit colors: --")
+        accessoryResult:Set("Accessory matches: --"); hairResult:Set("Hair matches: --"); faceResult:Set("Face detail matches: --"); colorResult:Set("Outfit colors: --"); dyeResult:Set("Outfit dye colors: --"); faceColorResult:Set("Face tint: --")
         if dropdown then dropdown:Refresh(#names > 0 and names or {"No Results"}, true) end
         result:Set("Outfit finder: " .. #names .. " models | select one to preview")
     end
@@ -3464,7 +3535,7 @@ do
                 if dropdown then dropdown:Refresh({"No Results"}, true) end
                 result:Set("Outfit finder: disabled | no changes made")
                 armorResult:Set("Armor matches: --"); headResult:Set("Helmet matches: --")
-                accessoryResult:Set("Accessory matches: --"); hairResult:Set("Hair matches: --"); faceResult:Set("Face detail matches: --"); colorResult:Set("Outfit colors: --")
+                accessoryResult:Set("Accessory matches: --"); hairResult:Set("Hair matches: --"); faceResult:Set("Face detail matches: --"); colorResult:Set("Outfit colors: --"); dyeResult:Set("Outfit dye colors: --"); faceColorResult:Set("Face tint: --")
             end
         end,
     })
@@ -3514,16 +3585,24 @@ do
         return value.Value == name
     end
     -- Dyler's slots: helmet 0, armor 1, accessory index + 1.
-    local function vanitySlot(group, name)
+    local function vanitySlot(group, name, sourcePlayer, sourceSlot)
         if group == "Accessories" then
             local list = LP:FindFirstChild("VanityAccessories")
             if list then
+                if sourcePlayer and sourceSlot then
+                    local preferred = list:FindFirstChild(tostring(sourceSlot))
+                    if preferred and preferred:IsA("ValueBase") and preferred.Value == name then return preferred, sourceSlot + 1 end
+                end
+                local found, number, count
+                count = 0
                 for _, value in ipairs(list:GetChildren()) do
                     local n = tonumber(value.Name)
                     if n and n >= 1 and n <= 5 and n % 1 == 0 and value:IsA("ValueBase") and value.Value == name then
-                        return value, n + 1
+                        found, number, count = value, n + 1, count + 1
                     end
                 end
+                -- Without matching indices, never guess which duplicate to recolor.
+                if count == 1 and (not sourcePlayer or visibleAccessoryCount(sourcePlayer, name) == 1) then return found, number end
             end
         else
             local stats = LP:FindFirstChild("CharacterStats")
@@ -3532,21 +3611,12 @@ do
         end
         return nil
     end
-    local function sourceDye(entry, model, group, name)
+    local function sourceDye(entry, model, group, name, sourceSlot)
         if entry.player then
             local sourceValue
             if group == "Accessories" then
-                local vanity = entry.player:FindFirstChild("VanityAccessories")
-                local equipped = entry.player:FindFirstChild("EquippedAccessories")
-                if vanity then
-                    for _, v in ipairs(vanity:GetChildren()) do if v:IsA("ValueBase") and v.Value == name then sourceValue = v; break end end
-                end
-                if not sourceValue and equipped then
-                    for _, v in ipairs(equipped:GetChildren()) do
-                        local vv = vanity and vanity:FindFirstChild(v.Name)
-                        if v:IsA("ValueBase") and v.Value == name and (not vv or vv.Value == "") then sourceValue = v; break end
-                    end
-                end
+                local visible = sourceSlot and visibleAccessory(entry.player, sourceSlot)
+                if visible and visible.Value == name then sourceValue = visible end
             else
                 local stats = entry.player:FindFirstChild("CharacterStats")
                 local vanity = stats and stats:FindFirstChild(group == "Armors" and "VanityArmor" or "VanityHelmet")
@@ -3573,10 +3643,9 @@ do
                     if part:IsA("SpecialMesh") or part:IsA("MeshPart") then
                         local id = asset(part.MeshId)
                         local base = part:IsA("BasePart") and part or part.Parent
-                        if id and itemAssets["mesh:" .. id] and base and base:IsA("BasePart") and typeof(base.Color) == "Color3" then
-                            local texture = part:IsA("SpecialMesh") and part.TextureId or part.TextureID
-                            local textured = type(texture) == "string" and texture ~= ""
-                            return true, base.Color, textured, "part tint estimate"
+                        if id and itemAssets["mesh:" .. id] and base and base:IsA("BasePart") then
+                            local color, textured = meshTint(base, part)
+                            if color then return true, color, textured, "part tint estimate" end
                         end
                     end
                 end
@@ -3590,20 +3659,29 @@ do
         local scores, actions, desired = getScores(model, entry.player), {}, {}
         for _, group in ipairs({"Armors", "Helmets", "Accessories"}) do
             local folder = LP:FindFirstChild(group)
-            local count = 0
-            if folder then
-                for _, candidate in ipairs(sortedCandidates(scores, group)) do
-                    local item = folder:FindFirstChild(candidate.name)
-                    local current = vanityContains(group, candidate.name)
-                    -- Follow the game's equipment list: actual inventory BoolValues only.
-                    if current ~= nil and (current or (item and item:IsA("BoolValue"))) then
-                        table.insert(desired, {group = group, name = candidate.name})
-                        if not current then
-                            table.insert(actions, {group = group, name = candidate.name, slot = group == "Armors" and 1 or group == "Helmets" and 0 or 3})
-                        end
-                        count += 1
-                        if count >= (group == "Accessories" and 5 or 1) then break end
+            local count, plannedNames = 0, {}
+            local candidates = {}
+            if group == "Accessories" and entry.player then
+                for sourceSlot = 1, 5 do
+                    local value = visibleAccessory(entry.player, sourceSlot)
+                    if value and scores.Accessories[value.Value] then
+                        table.insert(candidates, {name = value.Value, sourceSlot = sourceSlot})
                     end
+                end
+            else
+                candidates = sortedCandidates(scores, group)
+            end
+            for _, candidate in ipairs(candidates) do
+                local item = folder and folder:FindFirstChild(candidate.name)
+                local current = vanityContains(group, candidate.name)
+                if current ~= nil and (current or (item and item:IsA("BoolValue"))) then
+                    table.insert(desired, {group = group, name = candidate.name, sourceSlot = candidate.sourceSlot})
+                    if not current and not plannedNames[candidate.name] then
+                        table.insert(actions, {group = group, name = candidate.name, slot = group == "Armors" and 1 or group == "Helmets" and 0 or 3})
+                        plannedNames[candidate.name] = true
+                    end
+                    count += 1
+                    if count >= (group == "Accessories" and 5 or 1) then break end
                 end
             end
         end
@@ -3623,12 +3701,13 @@ do
             end
         end
         for _, item in ipairs(desired) do
-            local found, color, tx, source = sourceDye(entry, model, item.group, item.name)
+            local found, color, tx, source = sourceDye(entry, model, item.group, item.name, item.sourceSlot)
             if found then
-                local current = vanitySlot(item.group, item.name)
+                local current = vanitySlot(item.group, item.name, entry.player, item.sourceSlot)
                 local dye = current and current:GetAttribute("Dye")
                 local already = current and sameValue(dye, color) and (color == nil or (current:GetAttribute("TX") == true) == tx)
-                if not already then table.insert(actions, {kind = "dye", group = item.group, name = item.name, color = color, tx = tx, source = source}) end
+                local ambiguous = item.group == "Accessories" and not current and vanityContains(item.group, item.name) == true
+                if not already and not ambiguous then table.insert(actions, {kind = "dye", group = item.group, name = item.name, sourceSlot = item.sourceSlot, color = color, tx = tx, source = source}) end
             end
         end
         return actions
@@ -3640,7 +3719,7 @@ do
                 local value = typeof(action.value) == "Color3" and ("RGB " .. rgb(action.value)) or tostring(action.value)
                 table.insert(names, action.field .. ": " .. value .. (action.source and (" (" .. action.source .. ")") or ""))
             elseif action.kind == "dye" then
-                table.insert(names, "Dye " .. action.name .. ": " .. (action.color and ("RGB " .. rgb(action.color)) or "remove dye") .. " (" .. action.source .. ")" .. (action.color and (action.tx and " [textured]" or " [pure]") or ""))
+                table.insert(names, "Dye " .. action.name .. (action.sourceSlot and (" (source slot " .. action.sourceSlot .. ")") or "") .. ": " .. (action.color and ("RGB " .. rgb(action.color)) or "remove dye") .. " (" .. action.source .. ")" .. (action.color and (action.tx and " [textured]" or " [pure]") or ""))
             else table.insert(names, action.group .. ": " .. action.name) end
         end
         return table.concat(names, " | ")
@@ -3656,7 +3735,7 @@ do
                 if not ok then equipStatus:Set("Outfit vanity: cannot inspect inventory"); return end
                 if #actions == 0 then equipStatus:Set("Outfit vanity: no new usable matches or appearance data missing"); return end
                 plan, planSelection, planCharacter = actions, selection, entry.player and entry.player.Character or entry.model
-                equipStatus:Set("Preview: " .. describePlan(plan) .. " | changes appearance/dyes; costs possible, no auto-restore | press again to request")
+                equipStatus:Set("Preview: " .. describePlan(plan) .. " | ambiguous duplicate slots skipped; costs possible, no auto-restore | press again to request")
                 return
             end
             local sourceCharacter = entry.player and entry.player.Character or entry.model
@@ -3683,7 +3762,7 @@ do
                         if token ~= equipToken or not enabled or selection ~= selected or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled" end
                         if action.kind == "dye" then
                             local remote = GetRemote("Dye")
-                            local slot, number = vanitySlot(action.group, action.name)
+                            local slot, number = vanitySlot(action.group, action.name, entry.player, action.sourceSlot)
                             if not remote or not slot then return action.name .. " dye slot unavailable; stopped" end
                             local function confirmed()
                                 local actual = slot:GetAttribute("Dye")
@@ -3695,7 +3774,7 @@ do
                                 repeat
                                     task.wait(0.1)
                                     if token ~= equipToken or not enabled or selection ~= selected or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled; check dyes" end
-                                    local current, slotNumber = vanitySlot(action.group, action.name)
+                                    local current, slotNumber = vanitySlot(action.group, action.name, entry.player, action.sourceSlot)
                                     if GetRemote("Dye") ~= remote or current ~= slot or slotNumber ~= number then return "dye slot changed; stopped" end
                                 until confirmed() or os.clock() >= deadline
                                 if not confirmed() then return action.name .. " dye unconfirmed; stopped" end
