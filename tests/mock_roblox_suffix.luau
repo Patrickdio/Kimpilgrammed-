@@ -825,6 +825,7 @@ local faces = storage:Add(node("Faces", "Folder"))
 local smile = faces:Add(node("Smile", "Decal"))
 smile.Texture = "rbxassetid://880"
 local other = node("Other", "Player")
+other.Parent = players
 local otherCharacter, otherFace = appearanceCharacter(Enum.HumanoidRigType.R6)
 otherFace.Texture = smile.Texture
 otherFace.Color3 = Color3.fromRGB(2, 4, 6)
@@ -981,4 +982,157 @@ task.step(npcThread)
 assert(equipStatus.text == "Outfit vanity: confirmed 6 / 6 changes")
 assert(dyeCalls[#dyeCalls][1] == 0 and dyeCalls[#dyeCalls][3] == true, "textured NPC helmet should retain texture mode")
 finderToggle(false)
+local function checkFaceCopy()
+local function stat(parent, name, class, value)
+    local item = parent:FindFirstChild(name) or parent:Add(node(name, class))
+    item.Value = value
+    return item
+end
+local mobsFolder = workspace:FindFirstChild("Mobs")
+local templateMobs = storage:FindFirstChild("Mobs")
+local faces = storage:FindFirstChild("Faces")
+local vanityStats = player:FindFirstChild("CharacterStats")
+local remotes = storage:FindFirstChild("Remotes")
+local armorRemote = remotes:FindFirstChild("Armor")
+local dyeRemote = remotes:FindFirstChild("Dye")
+local hairRemote = remotes:FindFirstChild("Hair")
+local finderToggle = controls["NPC Outfit Finder"].config.Callback
+local finderSearch = controls["Search Outfit Character"].config.Callback
+local finderSelect = controls["Outfit Character"].config.Callback
+local equipStatus = labels["Outfit vanity: select an outfit"]
+local other = players.members[2]
+local otherStats = other:FindFirstChild("CharacterStats")
+-- Face copying: live NPC layers, empty brows, current Capillus operation
+-- numbers, independent failure handling and legacy full-face fallback.
+local faceDetails = storage:Add(node("FaceDetails", "Folder"))
+local eyesFolder = faceDetails:Add(node("Eyes", "Folder"))
+local mouthFolder = faceDetails:Add(node("Mouth", "Folder"))
+local browsFolder = faceDetails:Add(node("Brows", "Folder"))
+local function faceAsset(folder, name, id)
+    local item = folder:Add(node(name, "Decal")); item.Texture = id; return item
+end
+faceAsset(eyesFolder, "Normal", "rbxassetid://110")
+faceAsset(eyesFolder, "Fearless", "rbxassetid://111")
+faceAsset(mouthFolder, "Smile", "rbxassetid://120")
+faceAsset(mouthFolder, "Hate", "rbxassetid://121")
+faceAsset(browsFolder, "Good", "rbxassetid://130")
+faceAsset(browsFolder, "None", "")
+faceAsset(faces, "Hey", "rbxassetid://21635489")
+local liveEnemy = mobsFolder:Add(node("Explorer", "Model"))
+local liveHead = liveEnemy:Add(node("Head", "Part"))
+faceAsset(liveHead, "EyesLayer", "https://www.roblox.com/asset/?id=111")
+faceAsset(liveHead, "MouthLayer", "rbxassetid://121")
+local legacy = templateMobs:Add(node("Legacy Example", "Model"))
+local legacyHead = legacy:Add(node("Head", "Part"))
+faceAsset(legacyHead, "Hey", "rbxassetid://21635489")
+local ownEyes = stat(vanityStats, "Eyes", "StringValue", "OldEyes")
+local ownMouth = stat(vanityStats, "Mouth", "StringValue", "OldMouth")
+local ownBrows = stat(vanityStats, "Brows", "StringValue", "OldBrows")
+local detailCalls = {}
+local rejectEyes = false
+function hairRemote:FireServer(code, value)
+    table.insert(detailCalls, {code, value})
+    local item = ({[4] = ownEyes, [5] = ownMouth, [6] = ownBrows})[code]
+    assert(item, "face-only button must not send unrelated operations")
+    if code ~= 4 or not rejectEyes then item.Value = value end
+end
+local faceOnly = controls["Copy Face Only (Confirm Twice)"].config.Callback
+finderToggle(true)
+finderSearch("explorer")
+assert(controls["Outfit Character"].options[1] == "Live enemy: Explorer #1", "live enemy must be separately selectable")
+finderSelect({"Live enemy: Explorer #1"})
+local detailText = labels["Face detail matches: --"].text
+assert(detailText:find("Eyes: Fearless", 1, true) and detailText:find("Mouth: Hate", 1, true) and detailText:find("Brows: None", 1, true))
+local beforeDetails = #detailCalls
+faceOnly()
+assert(#detailCalls == beforeDetails and equipStatus.text:find("Eyes: Fearless", 1, true), "face preview must not send")
+-- Face-only does not require the equipment or dye remotes.
+armorRemote.Name, dyeRemote.Name = "MissingArmor", "MissingDye"
+faceOnly()
+local detailThread = task.threads[#task.threads]
+for i = 1, 3 do assert(task.step(detailThread) == 0.1) end
+task.step(detailThread)
+assert(equipStatus.text == "Outfit vanity: confirmed 3 / 3 changes")
+assert(detailCalls[1][1] == 4 and detailCalls[1][2] == "Fearless")
+assert(detailCalls[2][1] == 5 and detailCalls[2][2] == "Hate")
+assert(detailCalls[3][1] == 6 and detailCalls[3][2] == "None")
+assert(ownEyes.Value == "Fearless" and ownMouth.Value == "Hate" and ownBrows.Value == "None")
+-- An unconfirmed eye must not prevent the mouth and brows from being tried.
+ownEyes.Value, ownMouth.Value, ownBrows.Value = "OldEyes", "OldMouth", "OldBrows"
+rejectEyes = true
+local detailBeforeReject = #detailCalls
+faceOnly(); faceOnly()
+local faceRejectThread = task.threads[#task.threads]
+assert(task.step(faceRejectThread) == 0.1)
+mockClock += 4
+assert(task.step(faceRejectThread) == 0.1)
+assert(task.step(faceRejectThread) == 0.1)
+task.step(faceRejectThread)
+assert(#detailCalls == detailBeforeReject + 3 and ownMouth.Value == "Hate" and ownBrows.Value == "None")
+assert(equipStatus.text == "Outfit vanity: face unconfirmed: Eyes")
+rejectEyes = false
+armorRemote.Name, dyeRemote.Name = "Armor", "Dye"
+-- Legacy full-face Hey gets a clearly labelled modern approximation when
+-- all three current FaceDetails choices are available.
+finderSearch("legacy example")
+finderSelect({"Enemy: Legacy Example"})
+local legacyText = labels["Face detail matches: --"].text
+assert(legacyText:find("Eyes: Normal", 1, true) and legacyText:find("Mouth: Smile", 1, true) and legacyText:find("Brows: Good", 1, true) and legacyText:find("legacy face estimate", 1, true))
+faceOnly()
+assert(equipStatus.text:find("legacy face estimate", 1, true))
+faceOnly()
+local legacyThread = task.threads[#task.threads]
+for i = 1, 3 do assert(task.step(legacyThread) == 0.1) end
+task.step(legacyThread)
+assert(ownEyes.Value == "Normal" and ownMouth.Value == "Smile" and ownBrows.Value == "Good")
+-- Replicated player detail values take precedence over a legacy face decal.
+stat(otherStats, "Eyes", "StringValue", "Fearless")
+stat(otherStats, "Mouth", "StringValue", "Hate")
+stat(otherStats, "Brows", "StringValue", "None")
+finderSearch("other")
+finderSelect({"Player: Other"})
+local playerFace = labels["Face detail matches: --"].text
+assert(playerFace:find("Eyes: Fearless", 1, true) and playerFace:find("Mouth: Hate", 1, true) and playerFace:find("Brows: None", 1, true) and not playerFace:find("Face: Smile", 1, true))
+faceOnly(); faceOnly()
+local playerFaceThread = task.threads[#task.threads]
+for i = 1, 3 do assert(task.step(playerFaceThread) == 0.1) end
+task.step(playerFaceThread)
+assert(ownEyes.Value == "Fearless" and ownMouth.Value == "Hate" and ownBrows.Value == "None")
+-- The combined button attempts the three face fields before a rejected vanity request.
+ownEyes.Value, ownMouth.Value, ownBrows.Value = "OldEyes", "OldMouth", "OldBrows"
+local ownArmor = vanityStats:FindFirstChild("VanityArmor")
+ownArmor.Value = "Old Armor"
+local equipOutfit = controls["Equip Matched Vanity (Confirm Twice)"].config.Callback
+local localArmorCalls = 0
+function armorRemote:FireServer() localArmorCalls += 1 end
+rejectEyes = true
+equipOutfit(); equipOutfit()
+local partial = task.threads[#task.threads]
+assert(task.step(partial) == 0.1)
+mockClock += 4
+assert(task.step(partial) == 0.1)
+assert(task.step(partial) == 0.1)
+task.step(partial)
+assert(localArmorCalls == 0 and equipStatus.text:find("remaining changes skipped", 1, true), "unconfirmed face must not silently proceed to gear")
+rejectEyes = false
+ownEyes.Value, ownMouth.Value, ownBrows.Value = "OldEyes", "OldMouth", "OldBrows"
+equipOutfit(); equipOutfit()
+local combined = task.threads[#task.threads]
+for i = 1, 4 do assert(task.step(combined) == 0.1) end
+mockClock += 4
+task.step(combined)
+assert(ownEyes.Value == "Fearless" and ownMouth.Value == "Hate" and ownBrows.Value == "None", "face changes should not be blocked by later vanity failure")
+assert(equipStatus.text:find("unconfirmed; stopped", 1, true))
+-- A despawned live source cannot be applied from a stale preview.
+finderSearch("explorer")
+finderSelect({"Live enemy: Explorer #1"})
+ownEyes.Value = "OldEyes"
+faceOnly()
+local beforeDespawn = #detailCalls
+liveEnemy.Parent = nil
+faceOnly()
+assert(#detailCalls == beforeDespawn and equipStatus.text == "Outfit vanity: source unavailable; refresh list")
+finderToggle(false)
+end
+checkFaceCopy()
 print("Roblox mock integration checks passed")

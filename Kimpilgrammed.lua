@@ -3129,7 +3129,7 @@ do
     local enabled, entries, selection, query, dropdown = false, {}, nil, "", nil
     local result = MiscTab:CreateLabel("Outfit finder: disabled | no changes made")
     local equipStatus = MiscTab:CreateLabel("Outfit vanity: select an outfit")
-    local plan, planSelection, planCharacter, equipToken, busy = nil, nil, nil, 0, false
+    local plan, planSelection, planCharacter, planMode, equipToken, busy = nil, nil, nil, nil, 0, false
     local armorResult = MiscTab:CreateLabel("Armor matches: --")
     local headResult = MiscTab:CreateLabel("Helmet matches: --")
     local accessoryResult = MiscTab:CreateLabel("Accessory matches: --")
@@ -3236,7 +3236,15 @@ do
     local function getScores(model, player)
         local scores = {Armors = {}, Helmets = {}, Accessories = {}, Hairs = {}, Faces = {}, FaceDetails = {}}
         local head = model:FindFirstChild("Head")
-        local headAssets = head and assets(head) or {}
+        local headAssets = {}
+        if head then
+            for _, object in ipairs(head:GetDescendants()) do
+                if (object:IsA("Decal") or object:IsA("Texture")) and object.Transparency < 1 then
+                    local id = asset(object.Texture)
+                    if id then headAssets["face:" .. id] = true end
+                end
+            end
+        end
         for key in pairs(assets(model)) do
             for _, candidate in ipairs(index[key] or {}) do
                 if (candidate.group ~= "Faces" and candidate.group ~= "FaceDetails") or headAssets[key] then
@@ -3335,7 +3343,7 @@ do
             if not head or not folder then return nil end
             local bestName, bestScore
             for _, decal in ipairs(head:GetDescendants()) do
-                if decal:IsA("Decal") or decal:IsA("Texture") then
+                if (decal:IsA("Decal") or decal:IsA("Texture")) and decal.Transparency < 1 then
                     local source = decal.Name:lower():gsub("[^%w]", ""):gsub("face", "")
                     if #source >= 4 and source ~= "decal" and source ~= "texture" and source ~= "mouth" and source ~= "brows" then
                         for _, candidate in ipairs(folder:GetChildren()) do
@@ -3373,6 +3381,46 @@ do
                 name = faces[1] and faces[1].name
             end
             if listed(folder, name) then info.Face = name end
+        end
+        if info.Face and not hasDetails and details then
+            -- Current Capillus UI edits separate details. Some older full-face
+            -- decals have a reasonable named approximation, not an exact match.
+            local legacy = {
+                Hey = {"Normal", "Smile", "Good"},
+                Glee = {"Glee", "Glee", "Good"},
+                Chill = {"Chill", "Chill", "Good"},
+                Poor = {"Poor", "Poor", "Good"},
+                Hmm = {"Hmm", "Slant", "Hmm"},
+                Silly = {"Normal", "Silly", "Good"},
+            }
+            local guess = legacy[info.Face]
+            if guess and listed(details:FindFirstChild("Eyes"), guess[1])
+                and listed(details:FindFirstChild("Mouth"), guess[2])
+                and listed(details:FindFirstChild("Brows"), guess[3]) then
+                info.Eyes, info.Mouth, info.Brows = guess[1], guess[2], guess[3]
+                info.Face, info.faceSource, hasDetails = nil, "legacy face estimate", true
+            end
+        end
+        -- A missing/empty brows decal can represent the catalogue's None.
+        -- Only infer this for a layered face with both eyes and mouth matched.
+        local sourceBrows = field("Brows")
+        if (sourceBrows == nil or sourceBrows == "") and not info.Brows and info.Eyes and info.Mouth and details then
+            local browFolder = details:FindFirstChild("Brows")
+            local head = model:FindFirstChild("Head")
+            local unknown = false
+            if head then
+                for _, decal in ipairs(head:GetDescendants()) do
+                    if (decal:IsA("Decal") or decal:IsA("Texture")) and decal.Texture ~= "" and decal.Transparency < 1 then
+                        local id = asset(decal.Texture)
+                        local recognized = false
+                        for _, c in ipairs(id and index["face:" .. id] or {}) do
+                            if c.group == "FaceDetails" then recognized = true; break end
+                        end
+                        if not recognized then unknown = true; break end
+                    end
+                end
+            end
+            if not unknown and listed(browFolder, "None") then info.Brows = "None" end
         end
         if not hasDetails and not info.Face then
             -- Name matching is a last resort, not image-based facial recognition.
@@ -3441,9 +3489,18 @@ do
         headResult:Set("Helmet matches: " .. summary("Helmets"))
         accessoryResult:Set("Accessory matches: " .. summary("Accessories"))
         hairResult:Set("Hair matches: " .. (info.Hair and (info.Hair .. " (" .. (info.hairSource or "player stats") .. ")") or summary("Hairs")))
-        local parts = {}
-        for _, name in ipairs({"Face", "Eyes", "Mouth", "Brows"}) do if info[name] then table.insert(parts, name .. ": " .. info[name]) end end
-        faceResult:Set("Face detail matches: " .. (#parts > 0 and (table.concat(parts, ", ") .. (info.faceSource and " (name estimate)" or "")) or "none identified; no safe visual estimate"))
+        local parts, missing = {}, {}
+        local ownStats = LP:FindFirstChild("CharacterStats")
+        for _, name in ipairs({"Face", "Eyes", "Mouth", "Brows"}) do
+            if info[name] then
+                table.insert(parts, name .. ": " .. info[name])
+                local value = ownStats and ownStats:FindFirstChild(name)
+                if not value or not value:IsA("ValueBase") then table.insert(missing, name) end
+            end
+        end
+        local text = #parts > 0 and (table.concat(parts, ", ") .. (info.faceSource and (" (" .. info.faceSource .. ")") or "")) or "none identified; no safe visual estimate"
+        if #missing > 0 then text ..= " | local fields unavailable: " .. table.concat(missing, ", ") end
+        faceResult:Set("Face detail matches: " .. text)
         local colors = {}
         for _, fieldName in ipairs({"HairColor", "HairColor2", "SkinColor"}) do
             local value = info[fieldName]
@@ -3491,7 +3548,7 @@ do
     end
     local function refresh()
         entries = {}
-        plan, planSelection, planCharacter = nil, nil, nil
+        plan, planSelection, planCharacter, planMode = nil, nil, nil, nil
         equipToken += 1
         equipStatus:Set("Outfit vanity: select an outfit")
         local mobFolder = ReplicatedStorage:FindFirstChild("Mobs")
@@ -3500,6 +3557,17 @@ do
             if pair[2] then
                 for _, model in ipairs(pair[2]:GetChildren()) do
                     if model:IsA("Model") then entries[pair[1] .. ": " .. model.Name] = {model = model} end
+                end
+            end
+        end
+        local liveMobs = Workspace:FindFirstChild("Mobs")
+        local liveCounts = {}
+        if liveMobs then
+            for _, model in ipairs(liveMobs:GetChildren()) do
+                if model:IsA("Model") then
+                    liveCounts[model.Name] = (liveCounts[model.Name] or 0) + 1
+                    local label = "Live enemy: " .. model.Name .. " #" .. liveCounts[model.Name]
+                    entries[label] = {model = model, live = true}
                 end
             end
         end
@@ -3529,7 +3597,7 @@ do
                 if not ok then result:Set("Outfit finder: scan failed"); warn("Outfit finder failed:", err) end
             else
                 entries, index, selection = {}, {}, nil
-                plan, planSelection, planCharacter = nil, nil, nil
+                plan, planSelection, planCharacter, planMode = nil, nil, nil, nil
                 equipToken += 1
                 equipStatus:Set("Outfit vanity: finder disabled")
                 if dropdown then dropdown:Refresh({"No Results"}, true) end
@@ -3548,16 +3616,22 @@ do
             if enabled then refresh() end
         end,
     })
+    local function sourceAvailable(entry)
+        if not entry then return false end
+        if entry.player then return entry.player:IsDescendantOf(Players) and entry.player.Character ~= nil end
+        return entry.model ~= nil and (not entry.live or entry.model:IsDescendantOf(Workspace))
+    end
     dropdown = MiscTab:CreateDropdown({
         Name = "Outfit Character",
         Options = {"No Results"},
         CurrentOption = {"No Results"},
         Callback = function(option)
             selection = option and option[1]
-            plan, planSelection, planCharacter = nil, nil, nil
+            plan, planSelection, planCharacter, planMode = nil, nil, nil, nil
             equipToken += 1
             local model = enabled and entries[selection]
             if not model then return end
+            if not sourceAvailable(model) then result:Set("Outfit finder: source unavailable; refresh list"); return end
             local ok, err = pcall(showMatches, model)
             if not ok then result:Set("Outfit finder: match failed"); warn("Outfit match failed:", err) end
         end,
@@ -3710,7 +3784,13 @@ do
                 if not already and not ambiguous then table.insert(actions, {kind = "dye", group = item.group, name = item.name, sourceSlot = item.sourceSlot, color = color, tx = tx, source = source}) end
             end
         end
-        return actions
+        -- Facial requests are independent of equipment; attempt them first so
+        -- a later rejected vanity or hair request cannot prevent face copying.
+        local ordered = {}
+        local facial = {Face = true, Eyes = true, Mouth = true, Brows = true}
+        for _, action in ipairs(actions) do if action.kind == "hair" and facial[action.field] then table.insert(ordered, action) end end
+        for _, action in ipairs(actions) do if action.kind ~= "hair" or not facial[action.field] then table.insert(ordered, action) end end
+        return ordered
     end
     local function describePlan(actions)
         local names = {}
@@ -3724,111 +3804,145 @@ do
         end
         return table.concat(names, " | ")
     end
-    MiscTab:CreateButton({
-        Name = "Equip Matched Vanity (Confirm Twice)",
-        Callback = function()
-            if busy then equipStatus:Set("Outfit vanity: request in progress"); return end
-            local entry = enabled and selection and entries[selection]
-            if not entry then equipStatus:Set("Outfit vanity: select an outfit first"); return end
-            if not plan or planSelection ~= selection then
-                local ok, actions = pcall(createPlan, entry)
-                if not ok then equipStatus:Set("Outfit vanity: cannot inspect inventory"); return end
-                if #actions == 0 then equipStatus:Set("Outfit vanity: no new usable matches or appearance data missing"); return end
-                plan, planSelection, planCharacter = actions, selection, entry.player and entry.player.Character or entry.model
-                equipStatus:Set("Preview: " .. describePlan(plan) .. " | ambiguous duplicate slots skipped; costs possible, no auto-restore | press again to request")
-                return
-            end
-            local sourceCharacter = entry.player and entry.player.Character or entry.model
-            if sourceCharacter ~= planCharacter then
-                plan, planSelection, planCharacter = nil, nil, nil
-                equipStatus:Set("Outfit vanity: source changed; preview again")
-                return
-            end
-            for _, action in ipairs(plan) do
-                local required = action.kind == "hair" and "Hair" or action.kind == "dye" and "Dye" or "Armor"
-                if not GetRemote(required) then
-                    equipStatus:Set("Outfit vanity: " .. required .. " remote unavailable; no requests sent")
-                    return
+    local function applyOutfit(faceOnly)
+        if busy then equipStatus:Set("Outfit vanity: request in progress"); return end
+        local entry = enabled and selection and entries[selection]
+        if not entry then equipStatus:Set("Outfit vanity: select an outfit first"); return end
+        if not sourceAvailable(entry) then
+            plan, planSelection, planCharacter, planMode = nil, nil, nil, nil
+            equipStatus:Set("Outfit vanity: source unavailable; refresh list")
+            return
+        end
+        local mode = faceOnly and "face" or "full"
+        if not plan or planSelection ~= selection or planMode ~= mode then
+            local ok, actions = pcall(createPlan, entry)
+            if not ok then equipStatus:Set("Outfit vanity: cannot inspect inventory"); return end
+            if faceOnly then
+                local facial, filtered = {Face = true, Eyes = true, Mouth = true, Brows = true}, {}
+                for _, action in ipairs(actions) do
+                    if action.kind == "hair" and facial[action.field] then table.insert(filtered, action) end
                 end
+                actions = filtered
             end
-            local actions, selected, token = plan, selection, equipToken
-            plan, planSelection, planCharacter = nil, nil, nil
-            busy = true
-            equipStatus:Set("Outfit vanity: requesting " .. #actions .. " changes")
-            task.spawn(function()
-                local completed, completedCount = {}, 0
-                local ok, message = pcall(function()
-                    for _, action in ipairs(actions) do
-                        if token ~= equipToken or not enabled or selection ~= selected or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled" end
-                        if action.kind == "dye" then
-                            local remote = GetRemote("Dye")
-                            local slot, number = vanitySlot(action.group, action.name, entry.player, action.sourceSlot)
-                            if not remote or not slot then return action.name .. " dye slot unavailable; stopped" end
-                            local function confirmed()
-                                local actual = slot:GetAttribute("Dye")
-                                return sameValue(actual, action.color) and (action.color == nil or (slot:GetAttribute("TX") == true) == action.tx)
-                            end
-                            if not confirmed() then
-                                if action.color then remote:FireServer(number, action.color, action.tx) else remote:FireServer(number) end
+            if #actions == 0 then equipStatus:Set(faceOnly and "Outfit face: no different supported match detected" or "Outfit vanity: no new usable matches or appearance data missing"); return end
+            plan, planSelection, planCharacter, planMode = actions, selection, entry.player and entry.player.Character or entry.model, mode
+            local warning = faceOnly and " | face only; no auto-restore" or " | ambiguous duplicate slots skipped; costs possible, no auto-restore"
+            equipStatus:Set("Preview: " .. describePlan(plan) .. warning .. " | press again to request")
+            return
+        end
+        local sourceCharacter = entry.player and entry.player.Character or entry.model
+        if sourceCharacter ~= planCharacter then
+            plan, planSelection, planCharacter, planMode = nil, nil, nil, nil
+            equipStatus:Set("Outfit vanity: source changed; preview again")
+            return
+        end
+        for _, action in ipairs(plan) do
+            local required = action.kind == "hair" and "Hair" or action.kind == "dye" and "Dye" or "Armor"
+            if not GetRemote(required) then
+                equipStatus:Set("Outfit vanity: " .. required .. " remote unavailable; no requests sent")
+                return
+            end
+        end
+        local actions, selected, token = plan, selection, equipToken
+        plan, planSelection, planCharacter, planMode = nil, nil, nil, nil
+        busy = true
+        equipStatus:Set("Outfit vanity: requesting " .. #actions .. " changes")
+        task.spawn(function()
+            local completed, completedCount, faceFailures = {}, 0, {}
+            local facial = {Face = true, Eyes = true, Mouth = true, Brows = true}
+            local ok, message = pcall(function()
+                for _, action in ipairs(actions) do
+                    if #faceFailures > 0 and not (action.kind == "hair" and facial[action.field]) then
+                        return "face unconfirmed: " .. table.concat(faceFailures, ", ") .. "; remaining changes skipped"
+                    end
+                    if token ~= equipToken or not enabled or selection ~= selected or not sourceAvailable(entry) or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled" end
+                    if action.kind == "dye" then
+                        local remote = GetRemote("Dye")
+                        local slot, number = vanitySlot(action.group, action.name, entry.player, action.sourceSlot)
+                        if not remote or not slot then return action.name .. " dye slot unavailable; stopped" end
+                        local function confirmed()
+                            local actual = slot:GetAttribute("Dye")
+                            return sameValue(actual, action.color) and (action.color == nil or (slot:GetAttribute("TX") == true) == action.tx)
+                        end
+                        if not confirmed() then
+                            if action.color then remote:FireServer(number, action.color, action.tx) else remote:FireServer(number) end
+                            local deadline = os.clock() + 3
+                            repeat
+                                task.wait(0.1)
+                                if token ~= equipToken or not enabled or selection ~= selected or not sourceAvailable(entry) or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled; check dyes" end
+                                local current, slotNumber = vanitySlot(action.group, action.name, entry.player, action.sourceSlot)
+                                if GetRemote("Dye") ~= remote or current ~= slot or slotNumber ~= number then return "dye slot changed; stopped" end
+                            until confirmed() or os.clock() >= deadline
+                            if not confirmed() then return action.name .. " dye unconfirmed; stopped" end
+                        end
+                    elseif action.kind == "hair" then
+                        local remote = GetRemote("Hair")
+                        local ownStats = LP:FindFirstChild("CharacterStats")
+                        local valueObject = ownStats and ownStats:FindFirstChild(action.field)
+                        if not remote or not valueObject or not valueObject:IsA("ValueBase") then return action.field .. " unavailable; stopped" end
+                        local accepted = true
+                        if not sameValue(valueObject.Value, action.value) then
+                            accepted = pcall(function() remote:FireServer(action.code, action.value) end)
+                            if accepted then
                                 local deadline = os.clock() + 3
                                 repeat
                                     task.wait(0.1)
-                                    if token ~= equipToken or not enabled or selection ~= selected or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled; check dyes" end
-                                    local current, slotNumber = vanitySlot(action.group, action.name, entry.player, action.sourceSlot)
-                                    if GetRemote("Dye") ~= remote or current ~= slot or slotNumber ~= number then return "dye slot changed; stopped" end
-                                until confirmed() or os.clock() >= deadline
-                                if not confirmed() then return action.name .. " dye unconfirmed; stopped" end
-                            end
-                        elseif action.kind == "hair" then
-                            local remote = GetRemote("Hair")
-                            local ownStats = LP:FindFirstChild("CharacterStats")
-                            local valueObject = ownStats and ownStats:FindFirstChild(action.field)
-                            if not remote or not valueObject or not valueObject:IsA("ValueBase") then return action.field .. " unavailable; stopped" end
-                            if not sameValue(valueObject.Value, action.value) then
-                                remote:FireServer(action.code, action.value)
-                                local deadline = os.clock() + 3
-                                repeat
-                                    task.wait(0.1)
-                                    if token ~= equipToken or not enabled or selection ~= selected or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled; check appearance" end
+                                    if token ~= equipToken or not enabled or selection ~= selected or not sourceAvailable(entry) or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled; check appearance" end
                                     if GetRemote("Hair") ~= remote or valueObject.Parent ~= ownStats then return "appearance state changed; stopped" end
                                 until sameValue(valueObject.Value, action.value) or os.clock() >= deadline
-                                if not sameValue(valueObject.Value, action.value) then return action.field .. " unconfirmed; stopped" end
+                                accepted = sameValue(valueObject.Value, action.value)
                             end
-                        else
-                            local remote = GetRemote("Armor")
-                            if not remote then return "Armor remote unavailable; stopped" end
-                            local folder = LP:FindFirstChild(action.group)
-                            local item = folder and folder:FindFirstChild(action.name)
-                            if not item or not item:IsA("BoolValue") then return action.name .. " no longer in inventory; stopped" end
-                            local current = vanityContains(action.group, action.name)
-                            if current == nil then return "vanity state unavailable; stopped" end
-                            if not current then
-                                remote:FireServer(action.slot, item, {V = true, F = false})
-                                local deadline = os.clock() + 3
-                                repeat
-                                    task.wait(0.1)
-                                    if token ~= equipToken or not enabled or selection ~= selected or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled; check vanity" end
-                                    if GetRemote("Armor") ~= remote then return "remote changed; stopped" end
-                                    current = vanityContains(action.group, action.name)
-                                    if current == nil then return "vanity state unavailable; stopped" end
-                                until current or os.clock() >= deadline
-                                if not current then return action.name .. " unconfirmed; stopped" end
+                        end
+                        if not accepted then
+                            if facial[action.field] then
+                                table.insert(faceFailures, action.field)
+                            else
+                                return action.field .. " unconfirmed; stopped"
                             end
-                            table.insert(completed, action)
                         end
-                        completedCount += 1
-                        -- Stop if a later accessory request displaced an earlier match.
-                        for _, previous in ipairs(completed) do
-                            if not vanityContains(previous.group, previous.name) then return "previous match replaced; stopped" end
+                    else
+                        local remote = GetRemote("Armor")
+                        if not remote then return "Armor remote unavailable; stopped" end
+                        local folder = LP:FindFirstChild(action.group)
+                        local item = folder and folder:FindFirstChild(action.name)
+                        if not item or not item:IsA("BoolValue") then return action.name .. " no longer in inventory; stopped" end
+                        local current = vanityContains(action.group, action.name)
+                        if current == nil then return "vanity state unavailable; stopped" end
+                        if not current then
+                            remote:FireServer(action.slot, item, {V = true, F = false})
+                            local deadline = os.clock() + 3
+                            repeat
+                                task.wait(0.1)
+                                if token ~= equipToken or not enabled or selection ~= selected or not sourceAvailable(entry) or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled; check vanity" end
+                                if GetRemote("Armor") ~= remote then return "remote changed; stopped" end
+                                current = vanityContains(action.group, action.name)
+                                if current == nil then return "vanity state unavailable; stopped" end
+                            until current or os.clock() >= deadline
+                            if not current then return action.name .. " unconfirmed; stopped" end
                         end
+                        table.insert(completed, action)
                     end
-                    return "confirmed " .. completedCount .. " / " .. #actions .. " changes"
-                end)
-                busy = false
-                equipStatus:Set("Outfit vanity: " .. (ok and message or "request failed; check vanity"))
-                if not ok then warn("Outfit vanity failed:", message) end
+                    completedCount += 1
+                    -- Stop if a later accessory request displaced an earlier match.
+                    for _, previous in ipairs(completed) do
+                        if not vanityContains(previous.group, previous.name) then return "previous match replaced; stopped" end
+                    end
+                end
+                if #faceFailures > 0 then return "face unconfirmed: " .. table.concat(faceFailures, ", ") end
+                return "confirmed " .. completedCount .. " / " .. #actions .. " changes"
             end)
-        end,
+            busy = false
+            equipStatus:Set("Outfit vanity: " .. (ok and message or "request failed; check vanity"))
+            if not ok then warn("Outfit vanity failed:", message) end
+        end)
+    end
+    MiscTab:CreateButton({
+        Name = "Equip Matched Vanity (Confirm Twice)",
+        Callback = function() applyOutfit(false) end,
+    })
+    MiscTab:CreateButton({
+        Name = "Copy Face Only (Confirm Twice)",
+        Callback = function() applyOutfit(true) end,
     })
     MiscTab:CreateButton({
         Name = "Open Capillus Stylist",
