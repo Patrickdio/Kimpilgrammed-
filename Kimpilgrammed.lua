@@ -4141,6 +4141,47 @@ MiscTab:CreateButton({
 -- ARMOR STATS EDITOR
 MiscTab:CreateSection("Armor Stats Editor")
 
+do
+    local enabled, generation = false, 0
+    local status = MiscTab:CreateLabel("Agility/Jumps 99: off (client-side)")
+    local lastStatus
+    local function setStatus(text)
+        if text ~= lastStatus then lastStatus = text; status:Set(text) end
+    end
+    MiscTab:CreateToggle({
+        Name = "Keep Agility and Jumps at 99",
+        CurrentValue = false,
+        Flag = "KeepAgilityJumps99",
+        Callback = function(value)
+            enabled = value
+            generation += 1
+            local token = generation
+            if not value then
+                setStatus("Agility/Jumps 99: off; last local values remain")
+                return
+            end
+            setStatus("Agility/Jumps 99: starting (client-side)")
+            task.spawn(function()
+                while enabled and generation == token do
+                    local folder = LP:FindFirstChild("ArmorStats")
+                    local problems = {}
+                    for _, name in ipairs({"Agility", "Jumps"}) do
+                        local stat = folder and folder:FindFirstChild(name)
+                        if not stat or not (stat:IsA("IntValue") or stat:IsA("NumberValue")) then
+                            table.insert(problems, name .. " unavailable")
+                        else
+                            local ok = pcall(function() if stat.Value ~= 99 then stat.Value = 99 end end)
+                            if not ok then table.insert(problems, name .. " write failed") end
+                        end
+                    end
+                    setStatus(#problems == 0 and "Agility/Jumps 99: active (client-side)" or ("Agility/Jumps 99: " .. table.concat(problems, ", ") .. "; retrying"))
+                    task.wait(0.1)
+                end
+            end)
+        end,
+    })
+end
+
 local armorStatNames = GetArmorStatNames()
 SelectedArmorStat = armorStatNames[1] or nil
 

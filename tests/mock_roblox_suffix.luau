@@ -1135,4 +1135,38 @@ assert(#detailCalls == beforeDespawn and equipStatus.text == "Outfit vanity: sou
 finderToggle(false)
 end
 checkFaceCopy()
+
+do
+    local toggle = controls["Keep Agility and Jumps at 99"].config.Callback
+    local status = labels["Agility/Jumps 99: off (client-side)"]
+    toggle(true)
+    local first = task.threads[#task.threads]
+    assert(task.step(first) == 0.1 and status.text:find("Agility unavailable", 1, true))
+    local folder = player:Add(node("ArmorStats", "Folder"))
+    local agility = folder:Add(node("Agility", "IntValue"))
+    local jumps = folder:Add(node("Jumps", "NumberValue"))
+    assert(task.step(first) == 0.1 and agility.Value == 99 and jumps.Value == 99)
+    agility.Value, jumps.Value = 3, 7
+    assert(task.step(first) == 0.1 and agility.Value == 99 and jumps.Value == 99)
+    jumps.ClassName = "StringValue"
+    agility.Value = 2
+    assert(task.step(first) == 0.1 and agility.Value == 99 and status.text:find("Jumps unavailable", 1, true))
+    jumps.ClassName = "NumberValue"
+    folder.Name = "OldArmorStats"
+    local replacement = player:Add(node("ArmorStats", "Folder"))
+    local newAgility = replacement:Add(node("Agility", "IntValue"))
+    local newJumps = replacement:Add(node("Jumps", "IntValue"))
+    assert(task.step(first) == 0.1 and newAgility.Value == 99 and newJumps.Value == 99)
+    toggle(false)
+    newAgility.Value = 5
+    toggle(true)
+    local second = task.threads[#task.threads]
+    task.step(first)
+    assert(newAgility.Value == 5, "stale worker must not resume after re-enabling")
+    assert(task.step(second) == 0.1 and newAgility.Value == 99)
+    toggle(false)
+    newJumps.Value = 4
+    task.step(second)
+    assert(newJumps.Value == 4 and newAgility.Value == 99, "disable stops writes without restoring old values")
+end
 print("Roblox mock integration checks passed")

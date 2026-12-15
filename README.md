@@ -27,6 +27,12 @@ Use **Copy Face Only (Confirm Twice)** to preview and request just the selected 
 
 The snapshot's Kai Guy shirt and pants match **Martial Kai Gi**, its head mesh matches **Martial Headband**, its scarf mesh matches **Winter Scarf**, and its face texture matches **Hey**. Ownership and exact visual equivalence are not established by these shared assets. **Open Capillus Stylist** opens the game's character customization UI for manual changes when available.
 
+## Agility and Jumps
+
+In Misc, turn on **Keep Agility and Jumps at 99** under Armor Stats Editor. It checks `Player.ArmorStats.Agility` and `Jumps` every 0.1 seconds and sets each available numeric value to 99 on your client. Missing or replaced fields are retried; the status label reports missing fields or failed writes. Turning it off stops the loop but does not restore the earlier values; they remain locally until the game changes them.
+
+These are client-side writes, not confirmed server-side stat changes. The server may use its own values or correct movement, and actual movement and extra jumps are not guaranteed. Effective agility can also be modified by game buffs or equipment. This toggle has not been tested in-game.
+
 ## Kai Guy local appearance
 
 In the Misc tab, enable **Kai Guy Appearance (Local, R6)** to display a visual copy of the live `ReplicatedStorage.Mobs.Kai Guy` model over your character. This uses the current Kai Guy model, not `Kai GuyOld`. It keeps your real character and physics, locally hides its body and accessories, and leaves equipped tools visible. Turn it off to remove the copy and restore the previous local transparency values. The helper rebuilds on respawn and hides newly added appearance parts.
