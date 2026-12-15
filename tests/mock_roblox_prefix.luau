@@ -1,6 +1,7 @@
 -- Test-only minimal Roblox and Rayfield doubles; background tasks are not run.
 local controls = {}
 local labels = {}
+local function warn(...) end
 local os = table.clone(os)
 local mockClock = 1000
 os.clock = function() return mockClock end
@@ -148,7 +149,7 @@ local CFrame = {
     Angles = function(x, y, z) return setmetatable({x = x, y = y, z = z}, cfMeta) end,
 }
 local TweenInfo = {new = function(duration) return {duration = duration} end}
-local Enum = {Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}, HumanoidRigType = {R6 = "R6", R15 = "R15"}}
+local Enum = {AnimationPriority = {Action = "Action"}, Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}, HumanoidRigType = {R6 = "R6", R15 = "R15"}}
 local task = {threads = {}, delayed = {}}
 function task.delay(seconds, fn) table.insert(task.delayed, fn) end
 function task.spawn(fn)

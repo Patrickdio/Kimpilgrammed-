@@ -2033,7 +2033,7 @@ MainTab:CreateButton({
     end,
 })
 
--- WESKER DODGE: local pose and afterimages on RallyMana gains and refreshes.
+-- WESKER DODGE: Kai GuyOld animation and local afterimages on combat triggers.
 -- This does not create server-side invulnerability or send an ability request.
 do
     local CONFIG = {
@@ -2044,6 +2044,9 @@ do
         FadeTime = 0.3,
         FlashInterval = 0.8,
         FlashDuration = 0.14,
+        AnimationIds = {"rbxassetid://8796287850", "rbxassetid://8796290290"},
+        AnimationSpeed = 1.6,
+        AnimationTimeout = 2.5,
     }
     MainTab:CreateSection("Wesker Dodge")
     local label = MainTab:CreateLabel("Wesker Dodge: disabled")
@@ -2055,18 +2058,25 @@ do
     local remoteFolder, parryRemote, parryConnection
     local remoteAddedConnection, remoteRemovedConnection, storageAddedConnection, storageRemovedConnection
     local lastStatusEvent, lastParryEvent
-    local pose, visuals = {}, {}
+    local visuals = {}
+    local activeTrack, activeAnimation, trackConnection
     local slashEnabled, slashConnection, slashElapsed = false, nil, 0
     local seenSlash = setmetatable({}, {__mode = "k"})
 
     local function clearEffects()
         generation += 1
         busy, pending = false, false
-        for _, item in ipairs(pose) do
-            if item.tween then pcall(function() item.tween:Cancel() end) end
-            pcall(function() if item.joint.Parent then item.joint.C0 = item.original end end)
+        Disconnect(trackConnection)
+        trackConnection = nil
+        if activeTrack then
+            pcall(function() activeTrack:Stop(0) end)
+            pcall(function() activeTrack:Destroy() end)
+            activeTrack = nil
         end
-        pose = {}
+        if activeAnimation then
+            pcall(function() activeAnimation:Destroy() end)
+            activeAnimation = nil
+        end
         for ghostFolder in pairs(visuals) do
             pcall(function() ghostFolder:Destroy() end)
             visuals[ghostFolder] = nil
@@ -2157,41 +2167,38 @@ do
             local direction = threatDirection or (flat.Magnitude > 0.05 and flat.Unit or -root.CFrame.LookVector)
             direction = Vector3.new(direction.X, 0, direction.Z)
             if direction.Magnitude > 0.05 then direction = direction.Unit end
-            local sideways = direction:Dot(root.CFrame.RightVector) < 0 and -1 or 1
-            -- Low slip, then a fast counter-turn and recovery. Root motors
-            -- are offset in root-part space so the R6 rest rotation is respected.
-            local slip = CFrame.new(0, -0.4, 0.35) * CFrame.Angles(math.rad(25), -sideways * math.rad(18), -sideways * math.rad(35))
-            local counter = CFrame.new(0, -0.18, 0.12) * CFrame.Angles(math.rad(8), sideways * math.rad(12), sideways * math.rad(15))
-            if threatDirection then
-                -- Lower, sideways slide for an anticipated horizontal slash.
-                slip = CFrame.new(0, -0.75, 0.1) * CFrame.Angles(math.rad(12), 0, -sideways * math.rad(55))
-                counter = CFrame.new(0, -0.35, 0) * CFrame.Angles(0, 0, sideways * math.rad(12))
-            end
-            local poses = {
-                RootJoint = {slip, counter, true}, Root = {slip, counter, true},
-                Waist = {CFrame.Angles(math.rad(12), sideways * math.rad(18), -sideways * math.rad(15)), CFrame.Angles(0, -sideways * math.rad(12), sideways * math.rad(8))},
-                Neck = {CFrame.Angles(math.rad(-15), -sideways * math.rad(25), sideways * math.rad(18)), CFrame.Angles(0, sideways * math.rad(14), -sideways * math.rad(8))},
-                ["Right Shoulder"] = {CFrame.Angles(math.rad(-65), 0, math.rad(32)), CFrame.Angles(math.rad(-20), 0, math.rad(10))},
-                RightShoulder = {CFrame.Angles(math.rad(-65), 0, math.rad(32)), CFrame.Angles(math.rad(-20), 0, math.rad(10))},
-                ["Left Shoulder"] = {CFrame.Angles(math.rad(28), 0, math.rad(-25)), CFrame.Angles(math.rad(8), 0, math.rad(-8))},
-                LeftShoulder = {CFrame.Angles(math.rad(28), 0, math.rad(-25)), CFrame.Angles(math.rad(8), 0, math.rad(-8))},
-                ["Right Hip"] = {CFrame.Angles(math.rad(-25), 0, math.rad(12)), CFrame.Angles(math.rad(8), 0, 0)},
-                RightHip = {CFrame.Angles(math.rad(-25), 0, math.rad(12)), CFrame.Angles(math.rad(8), 0, 0)},
-                ["Left Hip"] = {CFrame.Angles(math.rad(20), 0, math.rad(-10)), CFrame.Angles(math.rad(-8), 0, 0)},
-                LeftHip = {CFrame.Angles(math.rad(20), 0, math.rad(-10)), CFrame.Angles(math.rad(-8), 0, 0)},
-            }
-            local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
-            for _, joint in ipairs(character:GetDescendants()) do
-                local frames = poses[joint.Name]
-                if frames and joint:IsA("Motor6D") and (joint.Name ~= "Waist" or r15) then
-                    local original = joint.C0
-                    local item = {joint = joint, original = original, frames = frames}
-                    table.insert(pose, item)
-                    local target = frames[3] and (frames[1] * original) or (original * frames[1])
-                    item.tween = game:GetService("TweenService"):Create(joint, TweenInfo.new(0.05), {C0 = target})
-                    item.tween:Play()
+            local animator = humanoid:FindFirstChildOfClass("Animator")
+            if not animator then error("Character Animator not available") end
+            activeAnimation = Instance.new("Animation")
+            activeAnimation.AnimationId = CONFIG.AnimationIds[math.random(1, #CONFIG.AnimationIds)]
+            activeTrack = animator:LoadAnimation(activeAnimation)
+            activeTrack.Priority = Enum.AnimationPriority.Action
+            activeTrack.Looped = false
+            local thisTrack = activeTrack
+            local function finish()
+                if generation ~= token or activeTrack ~= thisTrack then return end
+                Disconnect(trackConnection)
+                trackConnection = nil
+                activeTrack = nil
+                pcall(function() thisTrack:Destroy() end)
+                if activeAnimation then pcall(function() activeAnimation:Destroy() end) end
+                activeAnimation = nil
+                busy = false
+                if pending and enabled then
+                    pending = false
+                    dodge()
                 end
             end
+            trackConnection = thisTrack.Stopped:Connect(finish)
+            thisTrack:Play(0.05, 1, CONFIG.AnimationSpeed)
+            -- Stopped is the normal completion path; the watchdog prevents a
+            -- failed/never-ending asset from leaving the helper permanently busy.
+            task.delay(CONFIG.AnimationTimeout, function()
+                if generation == token and activeTrack == thisTrack then
+                    pcall(function() thisTrack:Stop(0) end)
+                    finish()
+                end
+            end)
             local flashOk, flashError = pcall(flash)
             if not flashOk then warn("Wesker flash failed:", flashError) end
             local velocity = root.AssemblyLinearVelocity
@@ -2204,47 +2211,11 @@ do
                     end
                 end)
             end
-            task.delay(0.09, function()
-                if generation ~= token then return end
-                for _, item in ipairs(pose) do
-                    pcall(function()
-                        if item.tween then item.tween:Cancel() end
-                        local frames = item.frames
-                        local target = frames[3] and (frames[2] * item.original) or (item.original * frames[2])
-                        item.tween = game:GetService("TweenService"):Create(item.joint, TweenInfo.new(0.07), {C0 = target})
-                        item.tween:Play()
-                    end)
-                end
-            end)
-            task.delay(0.20, function()
-                if generation ~= token then return end
-                for _, item in ipairs(pose) do
-                    pcall(function()
-                        if item.tween then item.tween:Cancel() end
-                        item.tween = game:GetService("TweenService"):Create(item.joint, TweenInfo.new(0.1), {C0 = item.original})
-                        item.tween:Play()
-                    end)
-                end
-            end)
-            task.delay(CONFIG.Duration, function()
-                if generation == token then
-                    for _, item in ipairs(pose) do
-                        if item.tween then pcall(function() item.tween:Cancel() end) end
-                        pcall(function() if item.joint.Parent then item.joint.C0 = item.original end end)
-                    end
-                    pose = {}
-                    busy = false
-                    if pending and enabled then
-                        pending = false
-                        dodge()
-                    end
-                end
-            end)
         end)
         if ok then label:Set("Wesker Dodge: triggered | local visuals, i-frames unconfirmed")
         else
             clearEffects()
-            label:Set("Wesker Dodge: animation failed")
+            label:Set("Wesker Dodge: Kai GuyOld animation unavailable")
             warn("Wesker Dodge failed:", err)
         end
     end

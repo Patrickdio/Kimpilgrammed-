@@ -388,9 +388,19 @@ StopMultiCooldownRemover()
 local laterTechnique = statuses:Add(node("TechniqueCooldown", "Folder"))
 assert(not laterTechnique.destroyed)
 
--- Wesker observes status gains and duration increases, not decay.
+-- Wesker uses Kai GuyOld's real animation assets, not procedural joint edits.
 local weskerButton = controls["Wesker Dodge"].config.Callback
 local weskerLabel = labels["Wesker Dodge: disabled"]
+local ownAnimator = ownHumanoid:Add(node("Animator", "Animator"))
+local playedTracks = {}
+function ownAnimator:LoadAnimation(animation)
+    local track = {AnimationId = animation.AnimationId, Stopped = event()}
+    function track:Play(fade, weight, speed) self.played, self.speed = true, speed end
+    function track:Stop() self.stopped = true; self.Stopped:Fire() end
+    function track:Destroy() self.destroyed = true end
+    table.insert(playedTracks, track)
+    return track
+end
 local oldRally = statuses:Add(node("RallyMana", "IntValue"))
 oldRally.Value = 3
 fxRoot.CFrame = {LookVector = vector(0, 0, -1), RightVector = vector(1, 0, 0)}
@@ -407,19 +417,22 @@ assert(#task.delayed == trailStart, "existing status must not trigger")
 statuses:Add(node("RallyRegen", "IntValue"))
 oldRally.Value = 2
 oldRally.Changed:Fire(2)
-assert(#task.delayed == trailStart, "other statuses and ordinary decay must not trigger")
+assert(#task.delayed == trailStart, "other statuses and decay must not trigger")
 local createdBeforeDodge = #createdInstances
 oldRally.Value = 3
 oldRally.Changed:Fire(3)
-local weskerFlash = createdInstances[createdBeforeDodge + 1]
-assert(weskerFlash.Name == "KimpilWeskerFlash" and weskerFlash.Parent == lighting, "first dodge should create a local flash")
+local firstTrack = playedTracks[#playedTracks]
+assert(firstTrack.played and firstTrack.speed == 1.6 and firstTrack.Priority == Enum.AnimationPriority.Action)
+assert(firstTrack.AnimationId == "rbxassetid://8796287850" or firstTrack.AnimationId == "rbxassetid://8796290290", "must use Kai GuyOld dodge assets")
+assert(r6Joint.C0 == initialC0, "must not modify Motor6D poses")
+local weskerFlash = createdInstances[createdBeforeDodge + 2]
+assert(weskerFlash.Name == "KimpilWeskerFlash" and weskerFlash.Parent == lighting)
 controls["Wesker Dodge Flash"].config.Callback(false)
-assert(weskerFlash.destroyed, "disabling flashes removes an active flash immediately")
+assert(weskerFlash.destroyed, "disabling flashes removes active flash")
 controls["Wesker Dodge Flash"].config.Callback(true)
-assert(fxRoot.AssemblyLinearVelocity.X == 50 and fxRoot.AssemblyLinearVelocity.Y == -4 and fxRoot.AssemblyLinearVelocity.Z == 0, "dodge should use movement direction and preserve vertical velocity")
-assert(r6Joint.C0 ~= initialC0 and weskerLabel.text == "Wesker Dodge: triggered | local visuals, i-frames unconfirmed")
-assert(#task.delayed == trailStart + 12, "flash, eight trail frames and three pose stages should be scheduled")
-task.delayed[trailStart + 2]()
+assert(fxRoot.AssemblyLinearVelocity.X == 50 and fxRoot.AssemblyLinearVelocity.Y == -4 and fxRoot.AssemblyLinearVelocity.Z == 0)
+assert(#task.delayed == trailStart + 10, "watchdog, flash, and eight trail frames")
+task.delayed[trailStart + 3]()
 local weskerFolder = createdInstances[#createdInstances]
 assert(weskerFolder.Name == "KimpilWeskerAfterimage" and weskerFolder.Parent == workspace.CurrentCamera)
 assert(clonedParts[#clonedParts].Anchored and not clonedParts[#clonedParts].CanCollide)
@@ -428,32 +441,24 @@ oldRally.Value = 1
 oldRally.Changed:Fire(1)
 oldRally.Value = 3
 oldRally.Changed:Fire(3)
-assert(#task.delayed == delayedCount, "refresh while animating should be queued, not overlap")
-local firstPose = r6Joint.C0
-task.delayed[trailStart + 10]()
-assert(r6Joint.C0 ~= firstPose and r6Joint.C0 ~= initialC0, "second phase must counter-turn")
-task.delayed[trailStart + 11]()
-assert(r6Joint.C0 == initialC0, "recovery tween returns to original pose")
-task.delayed[trailStart + 12]()
-assert(#task.delayed == delayedCount + 11 and r6Joint.C0 ~= initialC0, "queued refresh must trigger another pose without another immediate flash")
-task.delayed[delayedCount + 11]()
-assert(r6Joint.C0 == initialC0, "R6 joints restore after queued pose")
+assert(#task.delayed == delayedCount, "refresh while animating should be queued")
+firstTrack.Stopped:Fire()
+assert(firstTrack.destroyed and #task.delayed == delayedCount + 9, "completion should start queued animation")
+local secondTrack = playedTracks[#playedTracks]
+task.delayed[delayedCount + 1]()
+assert(secondTrack.stopped and secondTrack.destroyed, "watchdog stops stalled animation")
 controls["Wesker Dodge Flash"].config.Callback(false)
 mockClock += 1
-local beforeNoFlash = #createdInstances
 ownHumanoid.RigType = Enum.HumanoidRigType.R15
 ownHumanoid.MoveDirection = vector(0, 0, 0)
-local waist = fxTorso:Add(node("Waist", "Motor6D"))
-local waistC0 = CFrame.Angles(0, 0, 0)
-waist.C0 = waistC0
 oldRally.Value = 1
 oldRally.Changed:Fire(1)
 oldRally.Value = 3
 oldRally.Changed:Fire(3)
-assert(waist.C0 ~= waistC0 and fxRoot.AssemblyLinearVelocity.Z == 50 and fxRoot.AssemblyLinearVelocity.Y == -4, "R15 waist and backward fallback")
-assert(#createdInstances == beforeNoFlash, "disabling flash must not prevent the pose or create a flash")
+local r15Track = playedTracks[#playedTracks]
+assert(r15Track.played and fxRoot.AssemblyLinearVelocity.Z == 50 and fxRoot.AssemblyLinearVelocity.Y == -4, "R15 requests the same asset and backward fallback")
 weskerButton()
-assert(waist.C0 == waistC0 and r6Joint.C0 == initialC0 and weskerFolder.destroyed, "disable restores joints and visuals")
+assert(r15Track.stopped and r15Track.destroyed and r6Joint.C0 == initialC0 and weskerFolder.destroyed, "disable stops animation and cleans visuals")
 local disabledCount = #task.delayed
 oldRally.Value = 1
 oldRally.Changed:Fire(1)
@@ -469,9 +474,10 @@ oldRally.Changed:Fire(3)
 assert(#task.delayed == disabledCount, "removed status folder must disconnect")
 local replacementStatuses = player:Add(node("Statuses", "Folder"))
 local newRally = replacementStatuses:Add(node("RallyMana", "IntValue"))
-assert(#task.delayed == disabledCount + 11, "new status folder must be watched")
+assert(#task.delayed == disabledCount + 9, "new status folder must be watched")
+local respawnTrack = playedTracks[#playedTracks]
 player.CharacterAdded:Fire(fxCharacter)
-assert(waist.C0 == waistC0, "respawn restores pose")
+assert(respawnTrack.stopped and respawnTrack.destroyed, "respawn stops active animation")
 replacementStatuses.ChildRemoved:Fire(newRally)
 local afterRespawn = #task.delayed
 newRally.Value = 2
@@ -497,26 +503,26 @@ parry.OnClientEvent:Fire(nil, 2, false, respawned)
 parry.OnClientEvent:Fire(nil, 2, false, nil)
 assert(#task.delayed == hybridStart, "only a local character's kind-2 parry qualifies")
 parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == hybridStart + 11, "qualifying parry should trigger even before the status is replicated")
+assert(#task.delayed == hybridStart + 9, "qualifying parry should trigger even before the status is replicated")
 local freshStatuses = player:Add(node("Statuses", "Folder"))
 local freshRally = freshStatuses:Add(node("RallyMana", "IntValue"))
-assert(#task.delayed == hybridStart + 11, "status following the parry should be deduplicated")
-task.delayed[hybridStart + 11]()
-assert(#task.delayed == hybridStart + 11, "deduplication must not queue a second pose")
+assert(#task.delayed == hybridStart + 9, "status following the parry should be deduplicated")
+task.delayed[hybridStart + 1]()
+assert(#task.delayed == hybridStart + 9, "deduplication must not queue a second pose")
 mockClock += 1
 local statusFirstStart = #task.delayed
 freshRally.Value = 3
 freshRally.Changed:Fire(3)
 parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-task.delayed[statusFirstStart + 11]()
-assert(#task.delayed == statusFirstStart + 11, "parry after status must also deduplicate")
+task.delayed[statusFirstStart + 1]()
+assert(#task.delayed == statusFirstStart + 9, "parry after status must also deduplicate")
 mockClock += 1
 local twoParries = #task.delayed
 parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-task.delayed[twoParries + 11]()
-assert(#task.delayed == twoParries + 22, "distinct same-source parries should queue a follow-up pose")
-task.delayed[twoParries + 22]()
+task.delayed[twoParries + 1]()
+assert(#task.delayed == twoParries + 18, "distinct same-source parries should queue a follow-up pose")
+task.delayed[twoParries + 10]()
 parry.Name = "OldParry"
 remotes.ChildRemoved:Fire(parry)
 local beforeReplace = #task.delayed
@@ -527,8 +533,8 @@ newParry.OnClientEvent = event()
 remotes:Add(newParry)
 mockClock += 1
 newParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == beforeReplace + 11, "replacement parry event must reconnect")
-task.delayed[beforeReplace + 11]()
+assert(#task.delayed == beforeReplace + 9, "replacement parry event must reconnect")
+task.delayed[beforeReplace + 1]()
 remotes.Name = "OldRemotes"
 storage.ChildRemoved:Fire(remotes)
 local afterFolder = #task.delayed
@@ -540,7 +546,7 @@ replacementParry.OnClientEvent = event()
 replacementRemotes:Add(replacementParry)
 mockClock += 1
 replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == afterFolder + 11, "new remote folder must reconnect")
+assert(#task.delayed == afterFolder + 9, "new remote folder must reconnect")
 weskerButton()
 local afterOff = #task.delayed
 replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
@@ -580,20 +586,39 @@ runService.Heartbeat:Fire(0.1)
 assert(#task.delayed == beforePrediction, "unmatched animation cannot trigger")
 slashAnimation.AnimationId = slashRef.AnimationId
 runService.Heartbeat:Fire(0.1)
-assert(#task.delayed == beforePrediction + 11, "matching nearby slash should trigger a slide")
+assert(#task.delayed == beforePrediction + 9, "matching nearby slash should trigger a slide")
 assert(fxRoot.AssemblyLinearVelocity.X == 50 and fxRoot.AssemblyLinearVelocity.Z == 0 and fxRoot.AssemblyLinearVelocity.Y == -4, "slide must be sideways to attacker")
 runService.Heartbeat:Fire(0.1)
-assert(#task.delayed == beforePrediction + 11, "the same swing must not repeatedly trigger")
-task.delayed[beforePrediction + 11]()
+assert(#task.delayed == beforePrediction + 9, "the same swing must not repeatedly trigger")
+task.delayed[beforePrediction + 1]()
 track.TimePosition = 0.01
 runService.Heartbeat:Fire(0.1)
 track.TimePosition = 0.12
 runService.Heartbeat:Fire(0.1)
-assert(#task.delayed == beforePrediction + 22, "a reused animation track can trigger on a new swing")
+assert(#task.delayed == beforePrediction + 18, "a reused animation track can trigger on a new swing")
 predictionToggle(false)
 weskerButton()
 local afterPrediction = #task.delayed
 track.TimePosition = 0.2
 runService.Heartbeat:Fire(0.1)
 assert(#task.delayed == afterPrediction, "disabled prediction must disconnect")
+-- Missing Animator and load errors should not apply movement or leave the
+-- helper stuck; a later trigger can retry after the problem is resolved.
+weskerButton()
+ownAnimator.ClassName = "MissingAnimator"
+fxRoot.AssemblyLinearVelocity = vector(1, -4, 2)
+mockClock += 1
+replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+assert(fxRoot.AssemblyLinearVelocity.X == 1 and weskerLabel.text == "Wesker Dodge: Kai GuyOld animation unavailable")
+ownAnimator.ClassName = "Animator"
+local loadAnimation = ownAnimator.LoadAnimation
+function ownAnimator:LoadAnimation() error("asset load failure") end
+mockClock += 1
+replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+assert(fxRoot.AssemblyLinearVelocity.X == 1 and weskerLabel.text == "Wesker Dodge: Kai GuyOld animation unavailable")
+ownAnimator.LoadAnimation = loadAnimation
+mockClock += 1
+replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+assert(fxRoot.AssemblyLinearVelocity.X == 50 and playedTracks[#playedTracks].played, "next trigger can retry")
+weskerButton()
 print("Roblox mock integration checks passed")
