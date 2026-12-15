@@ -478,4 +478,71 @@ newRally.Value = 2
 newRally.Changed:Fire(2)
 assert(#task.delayed == afterRespawn, "removed status must disconnect")
 weskerButton()
+
+-- The unreliable parry event supplements status refreshes, matching one event
+-- in either order while leaving distinct parries eligible for another pose.
+statuses.Name, replacementStatuses.Name = "OldStatuses", "OldStatuses2"
+mockClock += 1
+weskerButton()
+local parry = node("Parry", "UnreliableRemoteEvent")
+parry.OnClientEvent = event()
+remotes:Add(parry)
+local hybridStart = #task.delayed
+parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+assert(#task.delayed == hybridStart, "parry without Rally or active status must not trigger")
+local tree = player:Add(node("SkillTree", "Folder"))
+tree:Add(node("Rally", "IntValue"))
+parry.OnClientEvent:Fire(nil, 1, false, fxCharacter)
+parry.OnClientEvent:Fire(nil, 2, false, respawned)
+parry.OnClientEvent:Fire(nil, 2, false, nil)
+assert(#task.delayed == hybridStart, "only a local character's kind-2 parry qualifies")
+parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+assert(#task.delayed == hybridStart + 11, "qualifying parry should trigger even before the status is replicated")
+local freshStatuses = player:Add(node("Statuses", "Folder"))
+local freshRally = freshStatuses:Add(node("RallyMana", "IntValue"))
+assert(#task.delayed == hybridStart + 11, "status following the parry should be deduplicated")
+task.delayed[hybridStart + 11]()
+assert(#task.delayed == hybridStart + 11, "deduplication must not queue a second pose")
+mockClock += 1
+local statusFirstStart = #task.delayed
+freshRally.Value = 3
+freshRally.Changed:Fire(3)
+parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+task.delayed[statusFirstStart + 11]()
+assert(#task.delayed == statusFirstStart + 11, "parry after status must also deduplicate")
+mockClock += 1
+local twoParries = #task.delayed
+parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+task.delayed[twoParries + 11]()
+assert(#task.delayed == twoParries + 22, "distinct same-source parries should queue a follow-up pose")
+task.delayed[twoParries + 22]()
+parry.Name = "OldParry"
+remotes.ChildRemoved:Fire(parry)
+local beforeReplace = #task.delayed
+parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+assert(#task.delayed == beforeReplace, "removed parry event must be disconnected")
+local newParry = node("Parry", "UnreliableRemoteEvent")
+newParry.OnClientEvent = event()
+remotes:Add(newParry)
+mockClock += 1
+newParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+assert(#task.delayed == beforeReplace + 11, "replacement parry event must reconnect")
+task.delayed[beforeReplace + 11]()
+remotes.Name = "OldRemotes"
+storage.ChildRemoved:Fire(remotes)
+local afterFolder = #task.delayed
+newParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+assert(#task.delayed == afterFolder, "removed remote folder must disconnect")
+local replacementRemotes = storage:Add(node("Remotes", "Folder"))
+local replacementParry = node("Parry", "UnreliableRemoteEvent")
+replacementParry.OnClientEvent = event()
+replacementRemotes:Add(replacementParry)
+mockClock += 1
+replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+assert(#task.delayed == afterFolder + 11, "new remote folder must reconnect")
+weskerButton()
+local afterOff = #task.delayed
+replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+assert(#task.delayed == afterOff, "disabled helper must disconnect parry listener")
 print("Roblox mock integration checks passed")

@@ -2052,6 +2052,9 @@ do
     local folderConnection, folderRemovedConnection, addedConnection, removedConnection, characterConnection
     local valueConnection, watchedStatus, lastValue
     local watchedFolder
+    local remoteFolder, parryRemote, parryConnection
+    local remoteAddedConnection, remoteRemovedConnection, storageAddedConnection, storageRemovedConnection
+    local lastStatusEvent, lastParryEvent
     local pose, visuals = {}, {}
 
     local function clearEffects()
@@ -2238,6 +2241,64 @@ do
         end
     end
 
+    -- Match one status event with one parry event in either arrival order.
+    -- Same-source events remain distinct; close unrelated cross-source events
+    -- may still be merged because the server does not provide an event ID.
+    local function observe(source)
+        local now = os.clock()
+        if source == "status" then
+            if lastParryEvent and now - lastParryEvent <= 0.2 then
+                lastParryEvent = nil
+                return
+            end
+            lastStatusEvent = now
+        else
+            if lastStatusEvent and now - lastStatusEvent <= 0.2 then
+                lastStatusEvent = nil
+                return
+            end
+            lastParryEvent = now
+        end
+        dodge()
+    end
+
+    local function hasRally()
+        local tree = LP:FindFirstChild("SkillTree")
+        if tree and tree:FindFirstChild("Rally") then return true end
+        return watchedStatus and type(watchedStatus.Value) == "number" and watchedStatus.Value > 0
+    end
+
+    local function updateParryRemote()
+        local remote = GetRemote("Parry")
+        if remote == parryRemote then return end
+        Disconnect(parryConnection)
+        parryConnection, parryRemote = nil, remote
+        if remote then
+            parryConnection = remote.OnClientEvent:Connect(function(_, kind, _, character)
+                if enabled and kind == 2 and character ~= nil and character == LP.Character and hasRally() then
+                    observe("parry")
+                end
+            end)
+        end
+    end
+
+    local function watchRemoteFolder(folder)
+        Disconnect(remoteAddedConnection)
+        Disconnect(remoteRemovedConnection)
+        Disconnect(parryConnection)
+        remoteAddedConnection, remoteRemovedConnection, parryConnection, parryRemote = nil, nil, nil, nil
+        remoteFolder = folder
+        if folder then
+            remoteAddedConnection = folder.ChildAdded:Connect(function(child)
+                if child.Name == "Parry" then updateParryRemote() end
+            end)
+            remoteRemovedConnection = folder.ChildRemoved:Connect(function(child)
+                if child == parryRemote then updateParryRemote() end
+            end)
+        end
+        updateParryRemote()
+    end
+
     MainTab:CreateToggle({
         Name = "Wesker Dodge Flash",
         CurrentValue = true,
@@ -2263,9 +2324,9 @@ do
             if type(value) ~= "number" then return end
             local refreshed = value > lastValue
             lastValue = value
-            if refreshed then dodge() end
+            if refreshed then observe("status") end
         end)
-        if trigger then dodge() end
+        if trigger then observe("status") end
     end
 
     local function watch(folder)
@@ -2290,6 +2351,14 @@ do
             if enabled then
                 label:Set("Wesker Dodge: enabled | awaiting RallyMana")
                 watch(LP:FindFirstChild("Statuses"))
+                lastStatusEvent, lastParryEvent = nil, nil
+                watchRemoteFolder(ReplicatedStorage:FindFirstChild("Remotes"))
+                storageAddedConnection = ReplicatedStorage.ChildAdded:Connect(function(child)
+                    if child.Name == "Remotes" then watchRemoteFolder(child) end
+                end)
+                storageRemovedConnection = ReplicatedStorage.ChildRemoved:Connect(function(child)
+                    if child == remoteFolder then watchRemoteFolder(nil) end
+                end)
                 addedConnection = LP.ChildAdded:Connect(function(child)
                     if child.Name == "Statuses" then watch(child) end
                 end)
@@ -2298,11 +2367,20 @@ do
                 end)
                 characterConnection = LP.CharacterAdded:Connect(function()
                     clearEffects()
+                    lastStatusEvent, lastParryEvent = nil, nil
                     label:Set("Wesker Dodge: enabled | awaiting RallyMana")
                 end)
             else
                 Disconnect(folderConnection)
                 Disconnect(folderRemovedConnection)
+                Disconnect(remoteAddedConnection)
+                Disconnect(remoteRemovedConnection)
+                Disconnect(parryConnection)
+                Disconnect(storageAddedConnection)
+                Disconnect(storageRemovedConnection)
+                remoteFolder, parryRemote, parryConnection = nil, nil, nil
+                remoteAddedConnection, remoteRemovedConnection, storageAddedConnection, storageRemovedConnection = nil, nil, nil, nil
+                lastStatusEvent, lastParryEvent = nil, nil
                 watchStatus(nil, false)
                 Disconnect(addedConnection)
                 Disconnect(removedConnection)
