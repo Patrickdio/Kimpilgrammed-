@@ -2033,6 +2033,182 @@ MainTab:CreateButton({
     end,
 })
 
+-- WESKER DODGE: local pose and afterimages on a newly gained RallyMana.
+-- This does not create server-side invulnerability or send an ability request.
+do
+    local CONFIG = {
+        DashSpeed = 50,
+        LeanAngle = 48,
+        AfterimageColor = Color3.fromRGB(100, 5, 12),
+        Cooldown = 1.5,
+        Duration = 0.25,
+        TrailInterval = 0.04,
+        FadeTime = 0.3,
+    }
+    MainTab:CreateSection("Wesker Dodge")
+    local label = MainTab:CreateLabel("Wesker Dodge: disabled")
+    local enabled, nextDodge, generation = false, 0, 0
+    local folderConnection, addedConnection, removedConnection, characterConnection
+    local watchedFolder
+    local pose, visuals = {}, {}
+
+    local function clearEffects()
+        generation += 1
+        for _, item in ipairs(pose) do
+            if item.tween then pcall(function() item.tween:Cancel() end) end
+            pcall(function() if item.joint.Parent then item.joint.C0 = item.original end end)
+        end
+        pose = {}
+        for ghostFolder in pairs(visuals) do
+            pcall(function() ghostFolder:Destroy() end)
+            visuals[ghostFolder] = nil
+        end
+    end
+
+    local function afterimage(character)
+        local camera = Workspace.CurrentCamera
+        if not camera then return end
+        local folder = Instance.new("Folder")
+        folder.Name = "KimpilWeskerAfterimage"
+        folder.Parent = camera
+        visuals[folder] = true
+        task.delay(CONFIG.FadeTime, function()
+            visuals[folder] = nil
+            pcall(function() folder:Destroy() end)
+        end)
+        local count = 0
+        for _, part in ipairs(character:GetChildren()) do
+            if count >= 20 then break end
+            if part:IsA("BasePart") and part.Transparency < 0.95 and part.Archivable then
+                local cloned, ghost = pcall(function() return part:Clone() end)
+                if cloned and ghost then
+                    local ok = pcall(function()
+                        ghost:ClearAllChildren()
+                        ghost.Anchored, ghost.CanCollide, ghost.CanTouch, ghost.CanQuery = true, false, false, false
+                        ghost.CastShadow = false
+                        ghost.Material = Enum.Material.Neon
+                        ghost.Color = CONFIG.AfterimageColor
+                        ghost.Transparency = 0.5
+                        ghost.CFrame = part.CFrame
+                        ghost.Parent = folder
+                        game:GetService("TweenService"):Create(ghost, TweenInfo.new(CONFIG.FadeTime), {Transparency = 1}):Play()
+                    end)
+                    if not ok then ghost:Destroy() end
+                    count += 1
+                end
+            end
+        end
+    end
+
+    local function dodge()
+        local now = os.clock()
+        if now < nextDodge then return end
+        local character = LP.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") or root.Anchored then
+            label:Set("Wesker Dodge: waiting for a living character")
+            return
+        end
+        clearEffects()
+        local token = generation
+        nextDodge = now + CONFIG.Cooldown
+        local ok, err = pcall(function()
+            local move = humanoid.MoveDirection
+            local flat = Vector3.new(move.X, 0, move.Z)
+            local direction = flat.Magnitude > 0.05 and flat.Unit or -root.CFrame.LookVector
+            direction = Vector3.new(direction.X, 0, direction.Z)
+            if direction.Magnitude > 0.05 then direction = direction.Unit end
+            local sideways = direction:Dot(root.CFrame.RightVector) < 0 and -1 or 1
+            local angle = math.rad(CONFIG.LeanAngle)
+            local offsets = {
+                RootJoint = CFrame.Angles(math.rad(10), 0, sideways * angle),
+                Root = CFrame.Angles(math.rad(10), 0, sideways * angle),
+                Waist = CFrame.Angles(math.rad(-8), 0, sideways * angle * 0.35),
+                Neck = CFrame.Angles(0, sideways * math.rad(30), -sideways * angle * 0.35),
+                ["Right Shoulder"] = CFrame.Angles(math.rad(-35), 0, math.rad(20)),
+                RightShoulder = CFrame.Angles(math.rad(-35), 0, math.rad(20)),
+                ["Left Shoulder"] = CFrame.Angles(math.rad(15), 0, math.rad(-12)),
+                LeftShoulder = CFrame.Angles(math.rad(15), 0, math.rad(-12)),
+            }
+            local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
+            for _, joint in ipairs(character:GetDescendants()) do
+                local offset = offsets[joint.Name]
+                if offset and joint:IsA("Motor6D") and (joint.Name ~= "Waist" or r15) then
+                    local original = joint.C0
+                    local item = {joint = joint, original = original}
+                    table.insert(pose, item)
+                    item.tween = game:GetService("TweenService"):Create(joint, TweenInfo.new(0.06), {C0 = original * offset})
+                    item.tween:Play()
+                end
+            end
+            local velocity = root.AssemblyLinearVelocity
+            root.AssemblyLinearVelocity = Vector3.new(direction.X * CONFIG.DashSpeed, velocity.Y, direction.Z * CONFIG.DashSpeed)
+            for index = 0, math.floor((CONFIG.Duration - 0.001) / CONFIG.TrailInterval) do
+                task.delay(index * CONFIG.TrailInterval, function()
+                    if enabled and generation == token and LP.Character == character then
+                        local success, message = pcall(afterimage, character)
+                        if not success then warn("Wesker afterimage failed:", message) end
+                    end
+                end)
+            end
+            task.delay(CONFIG.Duration, function()
+                if generation == token then
+                    for _, item in ipairs(pose) do
+                        if item.tween then pcall(function() item.tween:Cancel() end) end
+                        pcall(function() if item.joint.Parent then item.joint.C0 = item.original end end)
+                    end
+                    pose = {}
+                end
+            end)
+        end)
+        if ok then label:Set("Wesker Dodge: triggered | local visuals, i-frames unconfirmed")
+        else
+            clearEffects()
+            label:Set("Wesker Dodge: animation failed")
+            warn("Wesker Dodge failed:", err)
+        end
+    end
+
+    local function watch(folder)
+        Disconnect(folderConnection)
+        folderConnection, watchedFolder = nil, folder
+        if folder then
+            folderConnection = folder.ChildAdded:Connect(function(child)
+                if enabled and child.Name == "RallyMana" then dodge() end
+            end)
+        end
+    end
+    MainTab:CreateButton({
+        Name = "Wesker Dodge",
+        Callback = function()
+            enabled = not enabled
+            if enabled then
+                label:Set("Wesker Dodge: enabled | awaiting new RallyMana")
+                watch(LP:FindFirstChild("Statuses"))
+                addedConnection = LP.ChildAdded:Connect(function(child)
+                    if child.Name == "Statuses" then watch(child) end
+                end)
+                removedConnection = LP.ChildRemoved:Connect(function(child)
+                    if child == watchedFolder then watch(nil) end
+                end)
+                characterConnection = LP.CharacterAdded:Connect(function()
+                    clearEffects()
+                    label:Set("Wesker Dodge: enabled | awaiting new RallyMana")
+                end)
+            else
+                Disconnect(folderConnection)
+                Disconnect(addedConnection)
+                Disconnect(removedConnection)
+                Disconnect(characterConnection)
+                folderConnection, addedConnection, removedConnection, characterConnection, watchedFolder = nil, nil, nil, nil, nil
+                clearEffects()
+                label:Set("Wesker Dodge: disabled")
+            end
+        end,
+    })
+end
+
 -- FALL COLLISION EXPERIMENT
 -- A single self-velocity change, not a damage request or enemy manipulation.
 -- The mob fall routine in the reference uses the mob's own velocity; physics

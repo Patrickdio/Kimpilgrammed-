@@ -1,6 +1,9 @@
 -- Test-only minimal Roblox and Rayfield doubles; background tasks are not run.
 local controls = {}
 local labels = {}
+local os = table.clone(os)
+local mockClock = 1000
+os.clock = function() return mockClock end
 local nativeTypeof = typeof
 local function typeof(value)
     if type(value) == "table" and value.__type then return value.__type end
@@ -11,6 +14,7 @@ local function vector(x, y, z)
     local value = {__type = "Vector3", X = x, Y = y, Z = z, Magnitude = math.sqrt(x*x + y*y + z*z)}
     return setmetatable(value, vectorMeta)
 end
+vectorMeta.__unm = function(a) return vector(-a.X, -a.Y, -a.Z) end
 vectorMeta.__sub = function(a, b) return vector(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
 vectorMeta.__add = function(a, b) return vector(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 vectorMeta.__mul = function(a, n) return vector(a.X * n, a.Y * n, a.Z * n) end
@@ -35,7 +39,7 @@ local function event()
 end
 local clonedParts = {}
 local function node(name, className)
-    local self = {Name = name, ClassName = className, children = {}, ChildAdded = event(), Parent = nil, Archivable = true, Transparency = 0}
+    local self = {Name = name, ClassName = className, children = {}, ChildAdded = event(), ChildRemoved = event(), Parent = nil, Archivable = true, Transparency = 0}
     function self:Add(child)
         child.Parent = self
         table.insert(self.children, child)
@@ -95,6 +99,7 @@ local storage = node("ReplicatedStorage", "ReplicatedStorage")
 local workspace = node("Workspace", "Workspace")
 local players = node("Players", "Players")
 local player = node("Tester", "Player")
+player.CharacterAdded = event()
 players.LocalPlayer = player
 function players:GetPlayers() return {player} end
 function players:GetPlayerFromCharacter(character)
@@ -114,7 +119,13 @@ end
 local lighting = node("Lighting", "Lighting")
 local tweens = {}
 function tweens:Create(object, info, properties)
-    return {Play = function() object.tweened = true end}
+    return {
+        Play = function()
+            object.tweened = true
+            for key, value in pairs(properties) do object[key] = value end
+        end,
+        Cancel = function() end,
+    }
 end
 workspace.CurrentCamera = node("Camera", "Camera")
 local services = {Players = players, Workspace = workspace, ReplicatedStorage = storage, RunService = runService, Lighting = lighting, TweenService = tweens, CollectionService = collectionService}
@@ -129,8 +140,10 @@ local Instance = {new = function(class)
 end}
 local Color3 = {fromRGB = function(r, g, b) return {r, g, b} end, new = function(r, g, b) return {r, g, b} end}
 local Vector3 = {new = vector}
+local cfMeta = {__mul = function(a, b) return setmetatable({left = a, right = b}, getmetatable(a)) end}
+local CFrame = {Angles = function(x, y, z) return setmetatable({x = x, y = y, z = z}, cfMeta) end}
 local TweenInfo = {new = function(duration) return {duration = duration} end}
-local Enum = {Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}}
+local Enum = {Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}, HumanoidRigType = {R6 = "R6", R15 = "R15"}}
 local task = {threads = {}, delayed = {}}
 function task.delay(seconds, fn) table.insert(task.delayed, fn) end
 function task.spawn(fn)
