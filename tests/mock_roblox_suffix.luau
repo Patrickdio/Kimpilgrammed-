@@ -545,4 +545,55 @@ weskerButton()
 local afterOff = #task.delayed
 replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 assert(#task.delayed == afterOff, "disabled helper must disconnect parry listener")
+-- Experimental slash prediction uses matching replicated animation IDs, not
+-- contact with a weapon. Test range, filters, track reuse and cleanup.
+local templateMobs = storage:Add(node("Mobs", "Folder"))
+local thiefTemplate = templateMobs:Add(node("Thief", "Model"))
+local slashRef = thiefTemplate:Add(node("Slash1", "Animation"))
+slashRef.AnimationId = "rbxassetid://123"
+local thief, thiefHum = makeMob("Thief", vector(0, 0, 5), 100, false)
+local animator = thiefHum:Add(node("Animator", "Animator"))
+local slashAnimation = node("AnyName", "Animation")
+slashAnimation.AnimationId = slashRef.AnimationId
+local track = {Animation = slashAnimation, TimePosition = 0.12}
+local tracks = {track}
+function animator:GetPlayingAnimationTracks() return tracks end
+fxRoot.Position = vector(0, 0, 0)
+fxRoot.AssemblyLinearVelocity = vector(0, -4, 0)
+ownHumanoid.MoveDirection = vector(1, 0, 0)
+weskerButton()
+local predictionToggle = controls["Wesker Thief Slash Prediction (experimental)"].config.Callback
+local beforePrediction = #task.delayed
+runService.Heartbeat:Fire(0.1)
+assert(#task.delayed == beforePrediction, "slash prediction must default off")
+predictionToggle(true)
+thief:SetAttribute("Friendly", true)
+runService.Heartbeat:Fire(0.1)
+assert(#task.delayed == beforePrediction, "friendly thieves cannot trigger")
+thief:SetAttribute("Friendly", false)
+thief.PrimaryPart.Position = vector(20, 0, 0)
+runService.Heartbeat:Fire(0.1)
+assert(#task.delayed == beforePrediction, "distant thief cannot trigger")
+thief.PrimaryPart.Position = vector(0, 0, 5)
+slashAnimation.AnimationId = "rbxassetid://999"
+runService.Heartbeat:Fire(0.1)
+assert(#task.delayed == beforePrediction, "unmatched animation cannot trigger")
+slashAnimation.AnimationId = slashRef.AnimationId
+runService.Heartbeat:Fire(0.1)
+assert(#task.delayed == beforePrediction + 11, "matching nearby slash should trigger a slide")
+assert(fxRoot.AssemblyLinearVelocity.X == 50 and fxRoot.AssemblyLinearVelocity.Z == 0 and fxRoot.AssemblyLinearVelocity.Y == -4, "slide must be sideways to attacker")
+runService.Heartbeat:Fire(0.1)
+assert(#task.delayed == beforePrediction + 11, "the same swing must not repeatedly trigger")
+task.delayed[beforePrediction + 11]()
+track.TimePosition = 0.01
+runService.Heartbeat:Fire(0.1)
+track.TimePosition = 0.12
+runService.Heartbeat:Fire(0.1)
+assert(#task.delayed == beforePrediction + 22, "a reused animation track can trigger on a new swing")
+predictionToggle(false)
+weskerButton()
+local afterPrediction = #task.delayed
+track.TimePosition = 0.2
+runService.Heartbeat:Fire(0.1)
+assert(#task.delayed == afterPrediction, "disabled prediction must disconnect")
 print("Roblox mock integration checks passed")

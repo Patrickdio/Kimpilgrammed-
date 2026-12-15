@@ -2056,6 +2056,8 @@ do
     local remoteAddedConnection, remoteRemovedConnection, storageAddedConnection, storageRemovedConnection
     local lastStatusEvent, lastParryEvent
     local pose, visuals = {}, {}
+    local slashEnabled, slashConnection, slashElapsed = false, nil, 0
+    local seenSlash = setmetatable({}, {__mode = "k"})
 
     local function clearEffects()
         generation += 1
@@ -2133,8 +2135,9 @@ do
         end
     end
 
-    local function dodge()
+    local function dodge(threatDirection)
         if busy then
+            if threatDirection then return end -- Never replay a stale predicted slash.
             pending = true -- Coalesce bursts of refreshes into one follow-up pose.
             return
         end
@@ -2151,7 +2154,7 @@ do
         local ok, err = pcall(function()
             local move = humanoid.MoveDirection
             local flat = Vector3.new(move.X, 0, move.Z)
-            local direction = flat.Magnitude > 0.05 and flat.Unit or -root.CFrame.LookVector
+            local direction = threatDirection or (flat.Magnitude > 0.05 and flat.Unit or -root.CFrame.LookVector)
             direction = Vector3.new(direction.X, 0, direction.Z)
             if direction.Magnitude > 0.05 then direction = direction.Unit end
             local sideways = direction:Dot(root.CFrame.RightVector) < 0 and -1 or 1
@@ -2159,6 +2162,11 @@ do
             -- are offset in root-part space so the R6 rest rotation is respected.
             local slip = CFrame.new(0, -0.4, 0.35) * CFrame.Angles(math.rad(25), -sideways * math.rad(18), -sideways * math.rad(35))
             local counter = CFrame.new(0, -0.18, 0.12) * CFrame.Angles(math.rad(8), sideways * math.rad(12), sideways * math.rad(15))
+            if threatDirection then
+                -- Lower, sideways slide for an anticipated horizontal slash.
+                slip = CFrame.new(0, -0.75, 0.1) * CFrame.Angles(math.rad(12), 0, -sideways * math.rad(55))
+                counter = CFrame.new(0, -0.35, 0) * CFrame.Angles(0, 0, sideways * math.rad(12))
+            end
             local poses = {
                 RootJoint = {slip, counter, true}, Root = {slip, counter, true},
                 Waist = {CFrame.Angles(math.rad(12), sideways * math.rad(18), -sideways * math.rad(15)), CFrame.Angles(0, -sideways * math.rad(12), sideways * math.rad(8))},
@@ -2299,6 +2307,92 @@ do
         updateParryRemote()
     end
 
+    -- These are animation-based estimates, not weapon collision detection.
+    -- Server reference: Thief and Pro Thief use radial, server-side hitboxes.
+    local function scanThiefSlashes()
+        if not enabled or not slashEnabled then return end
+        local character = LP.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local mobs = Workspace:FindFirstChild("Mobs")
+        local templates = ReplicatedStorage:FindFirstChild("Mobs")
+        if not root or not mobs or not templates then return end
+        local active = {}
+        for _, mob in ipairs(mobs:GetChildren()) do
+            if (mob.Name == "Thief" or mob.Name == "Pro Thief") and not mob:FindFirstChild("Owner") and not mob:GetAttribute("Friendly") and not mob:GetAttribute("Stunned") then
+                local enemyRoot = mob.PrimaryPart or mob:FindFirstChild("HumanoidRootPart")
+                local human = mob:FindFirstChildOfClass("Humanoid") or mob:FindFirstChild("Human")
+                local template = templates:FindFirstChild(mob.Name)
+                if enemyRoot and human and human.Health > 0 and template then
+                    local offset = root.Position - enemyRoot.Position
+                    local horizontal = Vector3.new(offset.X, 0, offset.Z)
+                    if horizontal.Magnitude <= 12 and math.abs(offset.Y) <= 8 then
+                        local animator = human:FindFirstChildOfClass("Animator")
+                        if animator then
+                            for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                                local animation = track.Animation
+                                local id = animation and animation.AnimationId
+                                local matches = false
+                                if type(id) == "string" and id ~= "" then
+                                    for i = 1, 3 do
+                                        local reference = template:FindFirstChild("Slash" .. i)
+                                        if reference and reference:IsA("Animation") and reference.AnimationId ~= "" and reference.AnimationId == id then matches = true break end
+                                    end
+                                end
+                                if matches then
+                                    active[track] = true
+                                    local elapsed = track.TimePosition
+                                    local previous = seenSlash[track]
+                                    if previous and elapsed + 0.05 < previous.time then previous = nil end
+                                    if not previous then previous = {fired = false} end
+                                    previous.time = elapsed
+                                    seenSlash[track] = previous
+                                    -- Nominal impact is around animation time 0.24;
+                                    -- start the slide earlier, allowing for latency.
+                                    if not previous.fired and elapsed >= 0.10 and elapsed <= 0.27 and horizontal.Magnitude > 0.1 then
+                                        previous.fired = true
+                                        local side = Vector3.new(-horizontal.Z, 0, horizontal.X).Unit
+                                        local move = LP.Character:FindFirstChildOfClass("Humanoid")
+                                        if move and move.MoveDirection:Dot(side) < 0 then side = -side end
+                                        dodge(side)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        for track in pairs(seenSlash) do
+            if not active[track] then seenSlash[track] = nil end
+        end
+    end
+
+    local function updateSlashSensor()
+        Disconnect(slashConnection)
+        slashConnection = nil
+        seenSlash = setmetatable({}, {__mode = "k"})
+        slashElapsed = 0
+        if enabled and slashEnabled then
+            slashConnection = game:GetService("RunService").Heartbeat:Connect(function(dt)
+                slashElapsed += dt
+                if slashElapsed < 0.08 then return end
+                slashElapsed = 0
+                local ok, err = pcall(scanThiefSlashes)
+                if not ok then warn("Wesker slash sensor failed:", err) end
+            end)
+        end
+    end
+
+    MainTab:CreateToggle({
+        Name = "Wesker Thief Slash Prediction (experimental)",
+        CurrentValue = false,
+        Flag = "WeskerThiefSlashPrediction",
+        Callback = function(value)
+            slashEnabled = value == true
+            updateSlashSensor()
+        end,
+    })
+
     MainTab:CreateToggle({
         Name = "Wesker Dodge Flash",
         CurrentValue = true,
@@ -2351,6 +2445,7 @@ do
             if enabled then
                 label:Set("Wesker Dodge: enabled | awaiting RallyMana")
                 watch(LP:FindFirstChild("Statuses"))
+                updateSlashSensor()
                 lastStatusEvent, lastParryEvent = nil, nil
                 watchRemoteFolder(ReplicatedStorage:FindFirstChild("Remotes"))
                 storageAddedConnection = ReplicatedStorage.ChildAdded:Connect(function(child)
@@ -2367,10 +2462,12 @@ do
                 end)
                 characterConnection = LP.CharacterAdded:Connect(function()
                     clearEffects()
+                    seenSlash = setmetatable({}, {__mode = "k"})
                     lastStatusEvent, lastParryEvent = nil, nil
                     label:Set("Wesker Dodge: enabled | awaiting RallyMana")
                 end)
             else
+                updateSlashSensor()
                 Disconnect(folderConnection)
                 Disconnect(folderRemovedConnection)
                 Disconnect(remoteAddedConnection)
