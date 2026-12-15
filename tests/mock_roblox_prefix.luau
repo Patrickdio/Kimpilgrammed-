@@ -39,7 +39,8 @@ local function event()
 end
 local clonedParts = {}
 local function node(name, className)
-    local self = {Name = name, ClassName = className, children = {}, ChildAdded = event(), ChildRemoved = event(), Parent = nil, Archivable = true, Transparency = 0}
+    local self = {Name = name, ClassName = className, children = {}, ChildAdded = event(), ChildRemoved = event(), Changed = event(), Parent = nil, Archivable = true, Transparency = 0}
+    if className == "IntValue" or className == "NumberValue" then self.Value = 0 end
     function self:Add(child)
         child.Parent = self
         table.insert(self.children, child)
@@ -72,6 +73,7 @@ local function node(name, className)
     end
     function self:IsA(class)
         return self.ClassName == class or (class == "BasePart" and self.ClassName == "Part")
+            or (class == "ValueBase" and (self.ClassName == "IntValue" or self.ClassName == "NumberValue" or self.ClassName == "StringValue"))
     end
     function self:IsDescendantOf(ancestor)
         local parent = self.Parent
@@ -141,7 +143,10 @@ end}
 local Color3 = {fromRGB = function(r, g, b) return {r, g, b} end, new = function(r, g, b) return {r, g, b} end}
 local Vector3 = {new = vector}
 local cfMeta = {__mul = function(a, b) return setmetatable({left = a, right = b}, getmetatable(a)) end}
-local CFrame = {Angles = function(x, y, z) return setmetatable({x = x, y = y, z = z}, cfMeta) end}
+local CFrame = {
+    new = function(x, y, z) return setmetatable({x = x, y = y, z = z}, cfMeta) end,
+    Angles = function(x, y, z) return setmetatable({x = x, y = y, z = z}, cfMeta) end,
+}
 local TweenInfo = {new = function(duration) return {duration = duration} end}
 local Enum = {Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}, HumanoidRigType = {R6 = "R6", R15 = "R15"}}
 local task = {threads = {}, delayed = {}}

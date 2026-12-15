@@ -2033,27 +2033,27 @@ MainTab:CreateButton({
     end,
 })
 
--- WESKER DODGE: local pose and afterimages on a newly gained RallyMana.
+-- WESKER DODGE: local pose and afterimages on RallyMana gains and refreshes.
 -- This does not create server-side invulnerability or send an ability request.
 do
     local CONFIG = {
-        DashSpeed = 50,
-        LeanAngle = 48,
+        LeanAngle = 68,
         AfterimageColor = Color3.fromRGB(100, 5, 12),
-        Cooldown = 1.5,
-        Duration = 0.25,
-        TrailInterval = 0.04,
+        Duration = 0.42,
+        TrailInterval = 0.06,
         FadeTime = 0.3,
     }
     MainTab:CreateSection("Wesker Dodge")
     local label = MainTab:CreateLabel("Wesker Dodge: disabled")
-    local enabled, nextDodge, generation = false, 0, 0
-    local folderConnection, addedConnection, removedConnection, characterConnection
+    local enabled, busy, pending, generation = false, false, false, 0
+    local folderConnection, folderRemovedConnection, addedConnection, removedConnection, characterConnection
+    local valueConnection, watchedStatus, lastValue
     local watchedFolder
     local pose, visuals = {}, {}
 
     local function clearEffects()
         generation += 1
+        busy, pending = false, false
         for _, item in ipairs(pose) do
             if item.tween then pcall(function() item.tween:Cancel() end) end
             pcall(function() if item.joint.Parent then item.joint.C0 = item.original end end)
@@ -2101,8 +2101,10 @@ do
     end
 
     local function dodge()
-        local now = os.clock()
-        if now < nextDodge then return end
+        if busy then
+            pending = true -- Coalesce bursts of refreshes into one follow-up pose.
+            return
+        end
         local character = LP.Character
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -2112,24 +2114,20 @@ do
         end
         clearEffects()
         local token = generation
-        nextDodge = now + CONFIG.Cooldown
+        busy = true
         local ok, err = pcall(function()
-            local move = humanoid.MoveDirection
-            local flat = Vector3.new(move.X, 0, move.Z)
-            local direction = flat.Magnitude > 0.05 and flat.Unit or -root.CFrame.LookVector
-            direction = Vector3.new(direction.X, 0, direction.Z)
-            if direction.Magnitude > 0.05 then direction = direction.Unit end
-            local sideways = direction:Dot(root.CFrame.RightVector) < 0 and -1 or 1
-            local angle = math.rad(CONFIG.LeanAngle)
+            -- Root offsets are in root-part space, rather than the motor's
+            -- rotated rest frame, so R6 and R15 both lean behind the character.
+            local lean = CFrame.new(0, -0.55, 0.6) * CFrame.Angles(math.rad(CONFIG.LeanAngle), 0, math.rad(-12))
             local offsets = {
-                RootJoint = CFrame.Angles(math.rad(10), 0, sideways * angle),
-                Root = CFrame.Angles(math.rad(10), 0, sideways * angle),
-                Waist = CFrame.Angles(math.rad(-8), 0, sideways * angle * 0.35),
-                Neck = CFrame.Angles(0, sideways * math.rad(30), -sideways * angle * 0.35),
-                ["Right Shoulder"] = CFrame.Angles(math.rad(-35), 0, math.rad(20)),
-                RightShoulder = CFrame.Angles(math.rad(-35), 0, math.rad(20)),
-                ["Left Shoulder"] = CFrame.Angles(math.rad(15), 0, math.rad(-12)),
-                LeftShoulder = CFrame.Angles(math.rad(15), 0, math.rad(-12)),
+                RootJoint = lean,
+                Root = lean,
+                Waist = CFrame.Angles(math.rad(15), 0, math.rad(-8)),
+                Neck = CFrame.Angles(math.rad(-35), math.rad(22), math.rad(8)),
+                ["Right Shoulder"] = CFrame.Angles(math.rad(-65), 0, math.rad(30)),
+                RightShoulder = CFrame.Angles(math.rad(-65), 0, math.rad(30)),
+                ["Left Shoulder"] = CFrame.Angles(math.rad(22), 0, math.rad(-18)),
+                LeftShoulder = CFrame.Angles(math.rad(22), 0, math.rad(-18)),
             }
             local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
             for _, joint in ipairs(character:GetDescendants()) do
@@ -2138,12 +2136,11 @@ do
                     local original = joint.C0
                     local item = {joint = joint, original = original}
                     table.insert(pose, item)
-                    item.tween = game:GetService("TweenService"):Create(joint, TweenInfo.new(0.06), {C0 = original * offset})
+                    local target = (joint.Name == "Root" or joint.Name == "RootJoint") and (offset * original) or (original * offset)
+                    item.tween = game:GetService("TweenService"):Create(joint, TweenInfo.new(0.08), {C0 = target})
                     item.tween:Play()
                 end
             end
-            local velocity = root.AssemblyLinearVelocity
-            root.AssemblyLinearVelocity = Vector3.new(direction.X * CONFIG.DashSpeed, velocity.Y, direction.Z * CONFIG.DashSpeed)
             for index = 0, math.floor((CONFIG.Duration - 0.001) / CONFIG.TrailInterval) do
                 task.delay(index * CONFIG.TrailInterval, function()
                     if enabled and generation == token and LP.Character == character then
@@ -2159,10 +2156,15 @@ do
                         pcall(function() if item.joint.Parent then item.joint.C0 = item.original end end)
                     end
                     pose = {}
+                    busy = false
+                    if pending and enabled then
+                        pending = false
+                        dodge()
+                    end
                 end
             end)
         end)
-        if ok then label:Set("Wesker Dodge: triggered | local visuals, i-frames unconfirmed")
+        if ok then label:Set("Wesker Dodge: triggered | visual only")
         else
             clearEffects()
             label:Set("Wesker Dodge: animation failed")
@@ -2170,12 +2172,34 @@ do
         end
     end
 
+    local function watchStatus(status, trigger)
+        Disconnect(valueConnection)
+        valueConnection, watchedStatus, lastValue = nil, nil, nil
+        if not status or not status:IsA("ValueBase") or type(status.Value) ~= "number" then return end
+        watchedStatus, lastValue = status, status.Value
+        valueConnection = status.Changed:Connect(function()
+            if not enabled or watchedStatus ~= status then return end
+            local value = status.Value
+            if type(value) ~= "number" then return end
+            local refreshed = value > lastValue
+            lastValue = value
+            if refreshed then dodge() end
+        end)
+        if trigger then dodge() end
+    end
+
     local function watch(folder)
         Disconnect(folderConnection)
-        folderConnection, watchedFolder = nil, folder
+        Disconnect(folderRemovedConnection)
+        watchStatus(nil, false)
+        folderConnection, folderRemovedConnection, watchedFolder = nil, nil, folder
         if folder then
+            watchStatus(folder:FindFirstChild("RallyMana"), false)
             folderConnection = folder.ChildAdded:Connect(function(child)
-                if enabled and child.Name == "RallyMana" then dodge() end
+                if enabled and child.Name == "RallyMana" then watchStatus(child, true) end
+            end)
+            folderRemovedConnection = folder.ChildRemoved:Connect(function(child)
+                if child == watchedStatus then watchStatus(nil, false) end
             end)
         end
     end
@@ -2184,7 +2208,7 @@ do
         Callback = function()
             enabled = not enabled
             if enabled then
-                label:Set("Wesker Dodge: enabled | awaiting new RallyMana")
+                label:Set("Wesker Dodge: enabled | awaiting RallyMana")
                 watch(LP:FindFirstChild("Statuses"))
                 addedConnection = LP.ChildAdded:Connect(function(child)
                     if child.Name == "Statuses" then watch(child) end
@@ -2194,14 +2218,16 @@ do
                 end)
                 characterConnection = LP.CharacterAdded:Connect(function()
                     clearEffects()
-                    label:Set("Wesker Dodge: enabled | awaiting new RallyMana")
+                    label:Set("Wesker Dodge: enabled | awaiting RallyMana")
                 end)
             else
                 Disconnect(folderConnection)
+                Disconnect(folderRemovedConnection)
+                watchStatus(nil, false)
                 Disconnect(addedConnection)
                 Disconnect(removedConnection)
                 Disconnect(characterConnection)
-                folderConnection, addedConnection, removedConnection, characterConnection, watchedFolder = nil, nil, nil, nil, nil
+                folderConnection, folderRemovedConnection, addedConnection, removedConnection, characterConnection, watchedFolder = nil, nil, nil, nil, nil, nil
                 clearEffects()
                 label:Set("Wesker Dodge: disabled")
             end

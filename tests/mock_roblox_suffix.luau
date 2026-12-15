@@ -388,12 +388,13 @@ StopMultiCooldownRemover()
 local laterTechnique = statuses:Add(node("TechniqueCooldown", "Folder"))
 assert(not laterTechnique.destroyed)
 
--- Wesker button listens for new RallyMana on the player, not existing/other statuses.
+-- Wesker observes status gains and duration increases, not decay or motion.
 local weskerButton = controls["Wesker Dodge"].config.Callback
 local weskerLabel = labels["Wesker Dodge: disabled"]
 local oldRally = statuses:Add(node("RallyMana", "IntValue"))
+oldRally.Value = 3
 fxRoot.CFrame = {LookVector = vector(0, 0, -1), RightVector = vector(1, 0, 0)}
-fxRoot.AssemblyLinearVelocity = vector(3, -4, 0)
+fxRoot.AssemblyLinearVelocity = vector(3, -4, 2)
 ownHumanoid.MoveDirection = vector(1, 0, 0)
 ownHumanoid.RigType = Enum.HumanoidRigType.R6
 local r6Joint = fxTorso:Add(node("RootJoint", "Motor6D"))
@@ -401,45 +402,64 @@ local initialC0 = CFrame.Angles(0, 0, 0)
 r6Joint.C0 = initialC0
 local trailStart = #task.delayed
 weskerButton()
-assert(weskerLabel.text == "Wesker Dodge: enabled | awaiting new RallyMana")
-assert(fxRoot.AssemblyLinearVelocity.X == 3 and #task.delayed == trailStart, "existing status must not trigger")
+assert(weskerLabel.text == "Wesker Dodge: enabled | awaiting RallyMana")
+assert(#task.delayed == trailStart, "existing status must not trigger")
 statuses:Add(node("RallyRegen", "IntValue"))
-assert(#task.delayed == trailStart, "other statuses must not trigger")
-statuses:Add(node("RallyMana", "IntValue"))
-assert(fxRoot.AssemblyLinearVelocity.X == 50 and fxRoot.AssemblyLinearVelocity.Y == -4)
-assert(r6Joint.C0 ~= initialC0 and string.find(weskerLabel.text, "i-frames unconfirmed", 1, true))
+oldRally.Value = 2
+oldRally.Changed:Fire(2)
+assert(#task.delayed == trailStart, "other statuses and ordinary decay must not trigger")
+oldRally.Value = 3
+oldRally.Changed:Fire(3)
+assert(fxRoot.AssemblyLinearVelocity.X == 3 and fxRoot.AssemblyLinearVelocity.Y == -4 and fxRoot.AssemblyLinearVelocity.Z == 2, "visual dodge must not move the character")
+assert(r6Joint.C0 ~= initialC0 and weskerLabel.text == "Wesker Dodge: triggered | visual only")
 assert(#task.delayed == trailStart + 8, "seven trail frames and pose recovery should be scheduled")
 task.delayed[trailStart + 1]()
 local weskerFolder = createdInstances[#createdInstances]
 assert(weskerFolder.Name == "KimpilWeskerAfterimage" and weskerFolder.Parent == workspace.CurrentCamera)
 assert(clonedParts[#clonedParts].Anchored and not clonedParts[#clonedParts].CanCollide)
 local delayedCount = #task.delayed
-statuses:Add(node("RallyMana", "IntValue"))
-assert(#task.delayed == delayedCount, "local cooldown must block repeated status additions")
+oldRally.Value = 1
+oldRally.Changed:Fire(1)
+oldRally.Value = 3
+oldRally.Changed:Fire(3)
+assert(#task.delayed == delayedCount, "refresh while animating should be queued, not overlap")
 task.delayed[trailStart + 8]()
-assert(r6Joint.C0 == initialC0, "R6 joints restore after dodge")
-mockClock += 2
+assert(#task.delayed == delayedCount + 8 and r6Joint.C0 ~= initialC0, "queued refresh must trigger another pose")
+task.delayed[delayedCount + 8]()
+assert(r6Joint.C0 == initialC0, "R6 joints restore after queued pose")
 ownHumanoid.RigType = Enum.HumanoidRigType.R15
-ownHumanoid.MoveDirection = vector(0, 0, 0)
 local waist = fxTorso:Add(node("Waist", "Motor6D"))
 local waistC0 = CFrame.Angles(0, 0, 0)
 waist.C0 = waistC0
-statuses:Add(node("RallyMana", "IntValue"))
-assert(waist.C0 ~= waistC0 and fxRoot.AssemblyLinearVelocity.Z == 50, "R15 waist and backward fallback")
+oldRally.Value = 1
+oldRally.Changed:Fire(1)
+oldRally.Value = 3
+oldRally.Changed:Fire(3)
+assert(waist.C0 ~= waistC0 and fxRoot.AssemblyLinearVelocity.Z == 2, "R15 waist and no directional movement")
 weskerButton()
 assert(waist.C0 == waistC0 and r6Joint.C0 == initialC0 and weskerFolder.destroyed, "disable restores joints and visuals")
-mockClock += 2
 local disabledCount = #task.delayed
-statuses:Add(node("RallyMana", "IntValue"))
+oldRally.Value = 1
+oldRally.Changed:Fire(1)
+oldRally.Value = 3
+oldRally.Changed:Fire(3)
 assert(#task.delayed == disabledCount, "disabled listener cannot trigger")
 weskerButton()
 player.ChildRemoved:Fire(statuses)
-statuses:Add(node("RallyMana", "IntValue"))
+oldRally.Value = 1
+oldRally.Changed:Fire(1)
+oldRally.Value = 3
+oldRally.Changed:Fire(3)
 assert(#task.delayed == disabledCount, "removed status folder must disconnect")
 local replacementStatuses = player:Add(node("Statuses", "Folder"))
-replacementStatuses:Add(node("RallyMana", "IntValue"))
+local newRally = replacementStatuses:Add(node("RallyMana", "IntValue"))
 assert(#task.delayed == disabledCount + 8, "new status folder must be watched")
 player.CharacterAdded:Fire(fxCharacter)
 assert(waist.C0 == waistC0, "respawn restores pose")
+replacementStatuses.ChildRemoved:Fire(newRally)
+local afterRespawn = #task.delayed
+newRally.Value = 2
+newRally.Changed:Fire(2)
+assert(#task.delayed == afterRespawn, "removed status must disconnect")
 weskerButton()
 print("Roblox mock integration checks passed")
