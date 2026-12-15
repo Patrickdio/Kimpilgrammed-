@@ -13,6 +13,12 @@ The **Reference** tab searches names and Roblox classes from the two supplied bi
 
 The catalogue is informational. Gameplay controls use live objects instead of snapshot entries: arrows can be reloaded with **Refresh Arrows**, NPC dialog uses live `Workspace.NPCs` prompts and can be rescanned, and Bank/Roll/Block are resolved from live `ReplicatedStorage.Remotes` with their recorded classes checked. Missing folders or remotes do not block startup; looping controls wait for missing remotes to appear. The executor-specific features and external Rayfield dependency still need a compatible Roblox environment.
 
+## NPC Outfit Finder (read-only)
+
+In Misc, turn on **NPC Outfit Finder**, search, and choose a model from the live enemy and NPC folders. It compares shared clothing, mesh and face texture asset IDs against the live armor, helmet, accessory, hair and face-detail catalogues. It lists up to five candidates per category, marks armor, helmets and accessories found in your inventory or equipped/vanity slots, and can be refreshed. Shared assets are only hints: a single matching mesh may represent a different item, colors and shapes may differ, and many NPC assets have no player-customization match. Not found does not prove an item is unowned if data is missing.
+
+This finder is deliberately **read-only**. It does not save, equip or restore a server-side outfit. The supplied client code demonstrates vanity/appearance requests, but omits the server handlers and does not establish a round-trip for empty vanity slots, custom hair, dyes, missing inventory or failed requests. Sending appearance requests without a verified restore path could leave permanent changes. The game’s normal outfit controls remain the way to apply owned items. For example, the snapshot's Kai Guy clothing shares shirt and pants with **Martial Kai Gi**; its head accessory mesh matches **Martial Headband**, and its scarf mesh matches **Winter Scarf**. Availability, ownership and complete visual equivalence are not established by the snapshot.
+
 ## Kai Guy local appearance
 
 In the Misc tab, enable **Kai Guy Appearance (Local, R6)** to display a visual copy of the live `ReplicatedStorage.Mobs.Kai Guy` model over your character. This uses the current Kai Guy model, not `Kai GuyOld`. It keeps your real character and physics, locally hides its body and accessories, and leaves equipped tools visible. Turn it off to remove the copy and restore the previous local transparency values. The helper rebuilds on respawn and hides newly added appearance parts.

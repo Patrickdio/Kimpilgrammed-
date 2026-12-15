@@ -3124,6 +3124,187 @@ do
     })
 end
 
+-- Read-only asset matcher. Does not change equipped items or appearance.
+do
+    local enabled, entries, selection, query, dropdown = false, {}, nil, "", nil
+    local result = MiscTab:CreateLabel("Outfit finder: disabled | no changes made")
+    local armorResult = MiscTab:CreateLabel("Armor matches: --")
+    local headResult = MiscTab:CreateLabel("Helmet matches: --")
+    local accessoryResult = MiscTab:CreateLabel("Accessory matches: --")
+    local hairResult = MiscTab:CreateLabel("Hair matches: --")
+    local faceResult = MiscTab:CreateLabel("Face detail matches: --")
+    local index = {}
+
+    local function asset(value)
+        if type(value) ~= "string" then return nil end
+        return value:match("[?&]id=(%d+)") or value:match("^rbxassetid://(%d+)") or value:match("^(%d+)$")
+    end
+    local function assets(model)
+        local found = {}
+        for _, object in ipairs(model:GetDescendants()) do
+            local kind, id
+            if object:IsA("Shirt") then kind, id = "shirt", asset(object.ShirtTemplate)
+            elseif object:IsA("Pants") then kind, id = "pants", asset(object.PantsTemplate)
+            elseif object:IsA("SpecialMesh") or object:IsA("MeshPart") then kind, id = "mesh", asset(object.MeshId)
+            elseif object:IsA("Decal") or object:IsA("Texture") then kind, id = "face", asset(object.Texture) end
+            if id then found[kind .. ":" .. id] = true end
+        end
+        return found
+    end
+    local function remember(group, name, key)
+        index[key] = index[key] or {}
+        table.insert(index[key], {group = group, name = name})
+    end
+    local function buildIndex()
+        index = {}
+        for _, group in ipairs({"Armors", "Helmets", "Accessories", "Hairs"}) do
+            local folder = ReplicatedStorage:FindFirstChild(group)
+            if folder then
+                for _, item in ipairs(folder:GetChildren()) do
+                    for key in pairs(assets(item)) do
+                        if (group == "Armors" and (key:sub(1, 6) == "shirt:" or key:sub(1, 6) == "pants:"))
+                            or (group ~= "Armors" and key:sub(1, 5) == "mesh:") then
+                            remember(group, item.Name, key)
+                        end
+                    end
+                end
+            end
+        end
+        local details = ReplicatedStorage:FindFirstChild("FaceDetails")
+        if details then
+            for _, group in ipairs({"Eyes", "Mouth", "Brows"}) do
+                local folder = details:FindFirstChild(group)
+                if folder then
+                    for _, item in ipairs(folder:GetChildren()) do
+                        if item:IsA("Decal") or item:IsA("Texture") then
+                            local id = asset(item.Texture)
+                            if id then remember("FaceDetails", group .. ": " .. item.Name, "face:" .. id) end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local function owned(group, name)
+        local folder = LP:FindFirstChild(group)
+        if folder and folder:FindFirstChild(name) then return true end
+        local stats = LP:FindFirstChild("CharacterStats")
+        local fields = group == "Armors" and {"Armor", "VanityArmor"} or group == "Helmets" and {"Helmet", "VanityHelmet"} or {}
+        for _, field in ipairs(fields) do
+            local value = stats and stats:FindFirstChild(field)
+            if value and value:IsA("ValueBase") and value.Value == name then return true end
+        end
+        if group == "Accessories" then
+            for _, listName in ipairs({"EquippedAccessories", "VanityAccessories"}) do
+                local list = LP:FindFirstChild(listName)
+                if list then for _, item in ipairs(list:GetChildren()) do if item:IsA("ValueBase") and item.Value == name then return true end end end
+            end
+        end
+        return false
+    end
+    local function showMatches(model)
+        local scores = {Armors = {}, Helmets = {}, Accessories = {}, Hairs = {}, FaceDetails = {}}
+        for key in pairs(assets(model)) do
+            for _, candidate in ipairs(index[key] or {}) do
+                local group = scores[candidate.group]
+                group[candidate.name] = (group[candidate.name] or 0) + 1
+            end
+        end
+        local function summary(group)
+            local candidates = {}
+            for name, score in pairs(scores[group]) do
+                table.insert(candidates, {name = name, score = score})
+            end
+            table.sort(candidates, function(a, b)
+                return a.score > b.score or (a.score == b.score and a.name < b.name)
+            end)
+            local out = {}
+            for i = 1, math.min(5, #candidates) do
+                local name = candidates[i].name
+                local ownership = (group == "Armors" or group == "Helmets" or group == "Accessories") and (owned(group, name) and " [owned]" or " [not found]") or ""
+                table.insert(out, name .. ownership)
+            end
+            return #out > 0 and table.concat(out, ", ") or "none identified"
+        end
+        armorResult:Set("Armor matches: " .. summary("Armors"))
+        headResult:Set("Helmet matches: " .. summary("Helmets"))
+        accessoryResult:Set("Accessory matches: " .. summary("Accessories"))
+        hairResult:Set("Hair matches: " .. summary("Hairs"))
+        faceResult:Set("Face detail matches: " .. summary("FaceDetails"))
+        result:Set("Outfit finder: shared assets only | no changes made")
+    end
+    local function refresh()
+        entries = {}
+        local mobFolder = ReplicatedStorage:FindFirstChild("Mobs")
+        local npcFolder = Workspace:FindFirstChild("NPCs")
+        for _, pair in ipairs({{"Enemy", mobFolder}, {"NPC", npcFolder}}) do
+            if pair[2] then
+                for _, model in ipairs(pair[2]:GetChildren()) do
+                    if model:IsA("Model") then entries[pair[1] .. ": " .. model.Name] = model end
+                end
+            end
+        end
+        local names = {}
+        for name in pairs(entries) do
+            if query == "" or name:lower():find(query, 1, true) then table.insert(names, name) end
+        end
+        table.sort(names)
+        selection = nil
+        armorResult:Set("Armor matches: --"); headResult:Set("Helmet matches: --")
+        accessoryResult:Set("Accessory matches: --"); hairResult:Set("Hair matches: --"); faceResult:Set("Face detail matches: --")
+        if dropdown then dropdown:Refresh(#names > 0 and names or {"No Results"}, true) end
+        result:Set("Outfit finder: " .. #names .. " models | select one (read-only)")
+    end
+    MiscTab:CreateSection("NPC Outfit Finder (Read-only)")
+    MiscTab:CreateToggle({
+        Name = "NPC Outfit Finder",
+        CurrentValue = false,
+        Flag = "NPCOutfitFinder",
+        Callback = function(value)
+            enabled = value == true
+            if enabled then
+                local ok, err = pcall(function() buildIndex(); refresh() end)
+                if not ok then result:Set("Outfit finder: scan failed"); warn("Outfit finder failed:", err) end
+            else
+                entries, index, selection = {}, {}, nil
+                if dropdown then dropdown:Refresh({"No Results"}, true) end
+                result:Set("Outfit finder: disabled | no changes made")
+                armorResult:Set("Armor matches: --"); headResult:Set("Helmet matches: --")
+                accessoryResult:Set("Accessory matches: --"); hairResult:Set("Hair matches: --"); faceResult:Set("Face detail matches: --")
+            end
+        end,
+    })
+    MiscTab:CreateInput({
+        Name = "Search Outfit Character",
+        PlaceholderText = "NPC or enemy name",
+        RemoveTextAfterFocusLost = false,
+        Callback = function(text)
+            query = type(text) == "string" and text:lower() or ""
+            if enabled then refresh() end
+        end,
+    })
+    dropdown = MiscTab:CreateDropdown({
+        Name = "Outfit Character",
+        Options = {"No Results"},
+        CurrentOption = {"No Results"},
+        Callback = function(option)
+            selection = option and option[1]
+            local model = enabled and entries[selection]
+            if not model then return end
+            local ok, err = pcall(showMatches, model)
+            if not ok then result:Set("Outfit finder: match failed"); warn("Outfit match failed:", err) end
+        end,
+    })
+    MiscTab:CreateButton({
+        Name = "Refresh Outfit Finder",
+        Callback = function()
+            if not enabled then result:Set("Outfit finder: enable first"); return end
+            local ok, err = pcall(function() buildIndex(); refresh() end)
+            if not ok then result:Set("Outfit finder: scan failed"); warn("Outfit finder failed:", err) end
+        end,
+    })
+end
+
 -- NPC DIALOG
 MiscTab:CreateSection("NPC Dialog")
 NPCCountLabel = MiscTab:CreateLabel("NPCs Found: " .. #DialogNames)

@@ -701,4 +701,40 @@ runService.RenderStepped:Fire()
 assert(oldShell.destroyed and lastShell ~= oldShell and kaiCharacter:FindFirstChild("Head").LocalTransparencyModifier == 0.25, "respawn restores and rebuilds")
 kaiToggle(false)
 assert(nextCharacter:FindFirstChild("Head").LocalTransparencyModifier == 0.25)
+-- The NPC outfit finder is read-only and uses shared live asset IDs.
+local kaiShirt = source:Add(node("Clothing", "Shirt"))
+kaiShirt.ShirtTemplate = "http://www.roblox.com/asset/?id=836903658"
+local kaiPants = source:Add(node("Clothing", "Pants"))
+kaiPants.PantsTemplate = "rbxassetid://731578592"
+local kaiMesh = source:Add(node("Headband", "SpecialMesh"))
+kaiMesh.MeshId = "rbxassetid://20407184"
+local armorTemplates = storage:Add(node("Armors", "Folder"))
+local kaiGi = armorTemplates:Add(node("Martial Kai Gi", "Model"))
+local giShirt = kaiGi:Add(node("Clothing", "Shirt"))
+giShirt.ShirtTemplate = "rbxassetid://836903658"
+local giPants = kaiGi:Add(node("Clothing", "Pants"))
+giPants.PantsTemplate = "http://www.roblox.com/asset/?id=731578592"
+local helmetTemplates = storage:Add(node("Helmets", "Folder"))
+local band = helmetTemplates:Add(node("Martial Headband", "Model"))
+local bandMesh = band:Add(node("Mesh", "SpecialMesh"))
+bandMesh.MeshId = "http://www.roblox.com/asset/?id=20407184"
+local ownedArmor = player:Add(node("Armors", "Folder"))
+ownedArmor:Add(node("Martial Kai Gi", "StringValue"))
+local finderToggle = controls["NPC Outfit Finder"].config.Callback
+local finderSearch = controls["Search Outfit Character"].config.Callback
+local finderSelect = controls["Outfit Character"].config.Callback
+local armorMatch = labels["Armor matches: --"]
+local helmetMatch = labels["Helmet matches: --"]
+local finderStatus = labels["Outfit finder: disabled | no changes made"]
+finderToggle(true)
+finderSearch("kai guy")
+assert(#controls["Outfit Character"].options == 1 and controls["Outfit Character"].options[1] == "Enemy: Kai Guy")
+finderSelect({"Enemy: Kai Guy"})
+assert(armorMatch.text == "Armor matches: Martial Kai Gi [owned]")
+assert(helmetMatch.text == "Helmet matches: Martial Headband [not found]")
+assert(finderStatus.text == "Outfit finder: shared assets only | no changes made")
+finderSearch("nonexistent")
+assert(controls["Outfit Character"].options[1] == "No Results")
+finderToggle(false)
+assert(armorMatch.text == "Armor matches: --" and finderStatus.text == "Outfit finder: disabled | no changes made")
 print("Roblox mock integration checks passed")
