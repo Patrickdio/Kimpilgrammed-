@@ -408,12 +408,18 @@ statuses:Add(node("RallyRegen", "IntValue"))
 oldRally.Value = 2
 oldRally.Changed:Fire(2)
 assert(#task.delayed == trailStart, "other statuses and ordinary decay must not trigger")
+local createdBeforeDodge = #createdInstances
 oldRally.Value = 3
 oldRally.Changed:Fire(3)
+local weskerFlash = createdInstances[createdBeforeDodge + 1]
+assert(weskerFlash.Name == "KimpilWeskerFlash" and weskerFlash.Parent == lighting, "first dodge should create a local flash")
+controls["Wesker Dodge Flash"].config.Callback(false)
+assert(weskerFlash.destroyed, "disabling flashes removes an active flash immediately")
+controls["Wesker Dodge Flash"].config.Callback(true)
 assert(fxRoot.AssemblyLinearVelocity.X == 50 and fxRoot.AssemblyLinearVelocity.Y == -4 and fxRoot.AssemblyLinearVelocity.Z == 0, "dodge should use movement direction and preserve vertical velocity")
 assert(r6Joint.C0 ~= initialC0 and weskerLabel.text == "Wesker Dodge: triggered | local visuals, i-frames unconfirmed")
-assert(#task.delayed == trailStart + 8, "seven trail frames and pose recovery should be scheduled")
-task.delayed[trailStart + 1]()
+assert(#task.delayed == trailStart + 12, "flash, eight trail frames and three pose stages should be scheduled")
+task.delayed[trailStart + 2]()
 local weskerFolder = createdInstances[#createdInstances]
 assert(weskerFolder.Name == "KimpilWeskerAfterimage" and weskerFolder.Parent == workspace.CurrentCamera)
 assert(clonedParts[#clonedParts].Anchored and not clonedParts[#clonedParts].CanCollide)
@@ -423,10 +429,18 @@ oldRally.Changed:Fire(1)
 oldRally.Value = 3
 oldRally.Changed:Fire(3)
 assert(#task.delayed == delayedCount, "refresh while animating should be queued, not overlap")
-task.delayed[trailStart + 8]()
-assert(#task.delayed == delayedCount + 8 and r6Joint.C0 ~= initialC0, "queued refresh must trigger another pose")
-task.delayed[delayedCount + 8]()
+local firstPose = r6Joint.C0
+task.delayed[trailStart + 10]()
+assert(r6Joint.C0 ~= firstPose and r6Joint.C0 ~= initialC0, "second phase must counter-turn")
+task.delayed[trailStart + 11]()
+assert(r6Joint.C0 == initialC0, "recovery tween returns to original pose")
+task.delayed[trailStart + 12]()
+assert(#task.delayed == delayedCount + 11 and r6Joint.C0 ~= initialC0, "queued refresh must trigger another pose without another immediate flash")
+task.delayed[delayedCount + 11]()
 assert(r6Joint.C0 == initialC0, "R6 joints restore after queued pose")
+controls["Wesker Dodge Flash"].config.Callback(false)
+mockClock += 1
+local beforeNoFlash = #createdInstances
 ownHumanoid.RigType = Enum.HumanoidRigType.R15
 ownHumanoid.MoveDirection = vector(0, 0, 0)
 local waist = fxTorso:Add(node("Waist", "Motor6D"))
@@ -437,6 +451,7 @@ oldRally.Changed:Fire(1)
 oldRally.Value = 3
 oldRally.Changed:Fire(3)
 assert(waist.C0 ~= waistC0 and fxRoot.AssemblyLinearVelocity.Z == 50 and fxRoot.AssemblyLinearVelocity.Y == -4, "R15 waist and backward fallback")
+assert(#createdInstances == beforeNoFlash, "disabling flash must not prevent the pose or create a flash")
 weskerButton()
 assert(waist.C0 == waistC0 and r6Joint.C0 == initialC0 and weskerFolder.destroyed, "disable restores joints and visuals")
 local disabledCount = #task.delayed
@@ -454,7 +469,7 @@ oldRally.Changed:Fire(3)
 assert(#task.delayed == disabledCount, "removed status folder must disconnect")
 local replacementStatuses = player:Add(node("Statuses", "Folder"))
 local newRally = replacementStatuses:Add(node("RallyMana", "IntValue"))
-assert(#task.delayed == disabledCount + 8, "new status folder must be watched")
+assert(#task.delayed == disabledCount + 11, "new status folder must be watched")
 player.CharacterAdded:Fire(fxCharacter)
 assert(waist.C0 == waistC0, "respawn restores pose")
 replacementStatuses.ChildRemoved:Fire(newRally)

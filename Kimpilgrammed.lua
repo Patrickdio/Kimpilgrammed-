@@ -2038,15 +2038,17 @@ MainTab:CreateButton({
 do
     local CONFIG = {
         DashSpeed = 50,
-        LeanAngle = 48,
-        AfterimageColor = Color3.fromRGB(100, 5, 12),
-        Duration = 0.25,
-        TrailInterval = 0.04,
+        AfterimageColor = Color3.fromRGB(42, 12, 16),
+        Duration = 0.32,
+        TrailInterval = 0.045,
         FadeTime = 0.3,
+        FlashInterval = 0.8,
+        FlashDuration = 0.14,
     }
     MainTab:CreateSection("Wesker Dodge")
     local label = MainTab:CreateLabel("Wesker Dodge: disabled")
     local enabled, busy, pending, generation = false, false, false, 0
+    local flashesEnabled, nextFlash, activeFlash = true, 0, nil
     local folderConnection, folderRemovedConnection, addedConnection, removedConnection, characterConnection
     local valueConnection, watchedStatus, lastValue
     local watchedFolder
@@ -2064,6 +2066,33 @@ do
             pcall(function() ghostFolder:Destroy() end)
             visuals[ghostFolder] = nil
         end
+        activeFlash = nil
+    end
+
+    local function flash()
+        local now = os.clock()
+        if not flashesEnabled or now < nextFlash then return end
+        nextFlash = now + CONFIG.FlashInterval
+        local lighting = game:GetService("Lighting")
+        if not lighting then return end
+        local effect = Instance.new("ColorCorrectionEffect")
+        effect.Name = "KimpilWeskerFlash"
+        effect.TintColor = Color3.fromRGB(255, 230, 210)
+        effect.Brightness = 0.16
+        effect.Contrast = 0.1
+        effect.Parent = lighting
+        activeFlash = effect
+        visuals[effect] = true
+        task.delay(CONFIG.FlashDuration, function()
+            visuals[effect] = nil
+            if activeFlash == effect then activeFlash = nil end
+            pcall(function() effect:Destroy() end)
+        end)
+        pcall(function()
+            game:GetService("TweenService"):Create(effect, TweenInfo.new(CONFIG.FlashDuration), {
+                TintColor = Color3.new(1, 1, 1), Brightness = 0, Contrast = 0,
+            }):Play()
+        end)
     end
 
     local function afterimage(character)
@@ -2123,28 +2152,37 @@ do
             direction = Vector3.new(direction.X, 0, direction.Z)
             if direction.Magnitude > 0.05 then direction = direction.Unit end
             local sideways = direction:Dot(root.CFrame.RightVector) < 0 and -1 or 1
-            local angle = math.rad(CONFIG.LeanAngle)
-            local offsets = {
-                RootJoint = CFrame.Angles(math.rad(10), 0, sideways * angle),
-                Root = CFrame.Angles(math.rad(10), 0, sideways * angle),
-                Waist = CFrame.Angles(math.rad(-8), 0, sideways * angle * 0.35),
-                Neck = CFrame.Angles(0, sideways * math.rad(30), -sideways * angle * 0.35),
-                ["Right Shoulder"] = CFrame.Angles(math.rad(-35), 0, math.rad(20)),
-                RightShoulder = CFrame.Angles(math.rad(-35), 0, math.rad(20)),
-                ["Left Shoulder"] = CFrame.Angles(math.rad(15), 0, math.rad(-12)),
-                LeftShoulder = CFrame.Angles(math.rad(15), 0, math.rad(-12)),
+            -- Low slip, then a fast counter-turn and recovery. Root motors
+            -- are offset in root-part space so the R6 rest rotation is respected.
+            local slip = CFrame.new(0, -0.4, 0.35) * CFrame.Angles(math.rad(25), -sideways * math.rad(18), -sideways * math.rad(35))
+            local counter = CFrame.new(0, -0.18, 0.12) * CFrame.Angles(math.rad(8), sideways * math.rad(12), sideways * math.rad(15))
+            local poses = {
+                RootJoint = {slip, counter, true}, Root = {slip, counter, true},
+                Waist = {CFrame.Angles(math.rad(12), sideways * math.rad(18), -sideways * math.rad(15)), CFrame.Angles(0, -sideways * math.rad(12), sideways * math.rad(8))},
+                Neck = {CFrame.Angles(math.rad(-15), -sideways * math.rad(25), sideways * math.rad(18)), CFrame.Angles(0, sideways * math.rad(14), -sideways * math.rad(8))},
+                ["Right Shoulder"] = {CFrame.Angles(math.rad(-65), 0, math.rad(32)), CFrame.Angles(math.rad(-20), 0, math.rad(10))},
+                RightShoulder = {CFrame.Angles(math.rad(-65), 0, math.rad(32)), CFrame.Angles(math.rad(-20), 0, math.rad(10))},
+                ["Left Shoulder"] = {CFrame.Angles(math.rad(28), 0, math.rad(-25)), CFrame.Angles(math.rad(8), 0, math.rad(-8))},
+                LeftShoulder = {CFrame.Angles(math.rad(28), 0, math.rad(-25)), CFrame.Angles(math.rad(8), 0, math.rad(-8))},
+                ["Right Hip"] = {CFrame.Angles(math.rad(-25), 0, math.rad(12)), CFrame.Angles(math.rad(8), 0, 0)},
+                RightHip = {CFrame.Angles(math.rad(-25), 0, math.rad(12)), CFrame.Angles(math.rad(8), 0, 0)},
+                ["Left Hip"] = {CFrame.Angles(math.rad(20), 0, math.rad(-10)), CFrame.Angles(math.rad(-8), 0, 0)},
+                LeftHip = {CFrame.Angles(math.rad(20), 0, math.rad(-10)), CFrame.Angles(math.rad(-8), 0, 0)},
             }
             local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
             for _, joint in ipairs(character:GetDescendants()) do
-                local offset = offsets[joint.Name]
-                if offset and joint:IsA("Motor6D") and (joint.Name ~= "Waist" or r15) then
+                local frames = poses[joint.Name]
+                if frames and joint:IsA("Motor6D") and (joint.Name ~= "Waist" or r15) then
                     local original = joint.C0
-                    local item = {joint = joint, original = original}
+                    local item = {joint = joint, original = original, frames = frames}
                     table.insert(pose, item)
-                    item.tween = game:GetService("TweenService"):Create(joint, TweenInfo.new(0.06), {C0 = original * offset})
+                    local target = frames[3] and (frames[1] * original) or (original * frames[1])
+                    item.tween = game:GetService("TweenService"):Create(joint, TweenInfo.new(0.05), {C0 = target})
                     item.tween:Play()
                 end
             end
+            local flashOk, flashError = pcall(flash)
+            if not flashOk then warn("Wesker flash failed:", flashError) end
             local velocity = root.AssemblyLinearVelocity
             root.AssemblyLinearVelocity = Vector3.new(direction.X * CONFIG.DashSpeed, velocity.Y, direction.Z * CONFIG.DashSpeed)
             for index = 0, math.floor((CONFIG.Duration - 0.001) / CONFIG.TrailInterval) do
@@ -2155,6 +2193,28 @@ do
                     end
                 end)
             end
+            task.delay(0.09, function()
+                if generation ~= token then return end
+                for _, item in ipairs(pose) do
+                    pcall(function()
+                        if item.tween then item.tween:Cancel() end
+                        local frames = item.frames
+                        local target = frames[3] and (frames[2] * item.original) or (item.original * frames[2])
+                        item.tween = game:GetService("TweenService"):Create(item.joint, TweenInfo.new(0.07), {C0 = target})
+                        item.tween:Play()
+                    end)
+                end
+            end)
+            task.delay(0.20, function()
+                if generation ~= token then return end
+                for _, item in ipairs(pose) do
+                    pcall(function()
+                        if item.tween then item.tween:Cancel() end
+                        item.tween = game:GetService("TweenService"):Create(item.joint, TweenInfo.new(0.1), {C0 = item.original})
+                        item.tween:Play()
+                    end)
+                end
+            end)
             task.delay(CONFIG.Duration, function()
                 if generation == token then
                     for _, item in ipairs(pose) do
@@ -2177,6 +2237,20 @@ do
             warn("Wesker Dodge failed:", err)
         end
     end
+
+    MainTab:CreateToggle({
+        Name = "Wesker Dodge Flash",
+        CurrentValue = true,
+        Flag = "WeskerDodgeFlash",
+        Callback = function(value)
+            flashesEnabled = value == true
+            if not flashesEnabled and activeFlash then
+                visuals[activeFlash] = nil
+                pcall(function() activeFlash:Destroy() end)
+                activeFlash = nil
+            end
+        end,
+    })
 
     local function watchStatus(status, trigger)
         Disconnect(valueConnection)
