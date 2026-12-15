@@ -3129,12 +3129,13 @@ do
     local enabled, entries, selection, query, dropdown = false, {}, nil, "", nil
     local result = MiscTab:CreateLabel("Outfit finder: disabled | no changes made")
     local equipStatus = MiscTab:CreateLabel("Outfit vanity: select an outfit")
-    local plan, planSelection, equipToken, busy = nil, nil, 0, false
+    local plan, planSelection, planCharacter, equipToken, busy = nil, nil, nil, 0, false
     local armorResult = MiscTab:CreateLabel("Armor matches: --")
     local headResult = MiscTab:CreateLabel("Helmet matches: --")
     local accessoryResult = MiscTab:CreateLabel("Accessory matches: --")
     local hairResult = MiscTab:CreateLabel("Hair matches: --")
     local faceResult = MiscTab:CreateLabel("Face detail matches: --")
+    local colorResult = MiscTab:CreateLabel("Outfit colors: --")
     local index = {}
 
     local function asset(value)
@@ -3172,6 +3173,15 @@ do
                 end
             end
         end
+        local faces = ReplicatedStorage:FindFirstChild("Faces")
+        if faces then
+            for _, item in ipairs(faces:GetChildren()) do
+                if item:IsA("Decal") or item:IsA("Texture") then
+                    local id = asset(item.Texture)
+                    if id then remember("Faces", item.Name, "face:" .. id) end
+                end
+            end
+        end
         local details = ReplicatedStorage:FindFirstChild("FaceDetails")
         if details then
             for _, group in ipairs({"Eyes", "Mouth", "Brows"}) do
@@ -3204,12 +3214,37 @@ do
         end
         return false
     end
-    local function getScores(model)
-        local scores = {Armors = {}, Helmets = {}, Accessories = {}, Hairs = {}, FaceDetails = {}}
+    local function getScores(model, player)
+        local scores = {Armors = {}, Helmets = {}, Accessories = {}, Hairs = {}, Faces = {}, FaceDetails = {}}
+        local head = model:FindFirstChild("Head")
+        local headAssets = head and assets(head) or {}
         for key in pairs(assets(model)) do
             for _, candidate in ipairs(index[key] or {}) do
-                local group = scores[candidate.group]
-                group[candidate.name] = (group[candidate.name] or 0) + 1
+                if (candidate.group ~= "Faces" and candidate.group ~= "FaceDetails") or headAssets[key] then
+                    local group = scores[candidate.group]
+                    group[candidate.name] = (group[candidate.name] or 0) + 1
+                end
+            end
+        end
+        -- Visible player equipment names are stronger evidence than a shared mesh.
+        if player then
+            local stats = player:FindFirstChild("CharacterStats")
+            for _, pair in ipairs({{"Armors", "VanityArmor", "Armor"}, {"Helmets", "VanityHelmet", "Helmet"}}) do
+                local vanity = stats and stats:FindFirstChild(pair[2])
+                local normal = stats and stats:FindFirstChild(pair[3])
+                local value = vanity and vanity:IsA("ValueBase") and vanity.Value ~= "" and vanity or normal
+                local folder = ReplicatedStorage:FindFirstChild(pair[1])
+                if value and value:IsA("ValueBase") and folder and folder:FindFirstChild(value.Value) then scores[pair[1]][value.Value] = 10000 end
+            end
+            local equipped = player:FindFirstChild("EquippedAccessories")
+            local vanity = player:FindFirstChild("VanityAccessories")
+            local folder = ReplicatedStorage:FindFirstChild("Accessories")
+            if equipped and folder then
+                for _, item in ipairs(equipped:GetChildren()) do
+                    local v = vanity and vanity:FindFirstChild(item.Name)
+                    local value = v and v:IsA("ValueBase") and v.Value ~= "" and v or item
+                    if value:IsA("ValueBase") and folder:FindFirstChild(value.Value) then scores.Accessories[value.Value] = 10000 end
+                end
             end
         end
         return scores
@@ -3224,8 +3259,138 @@ do
         end)
         return candidates
     end
-    local function showMatches(model)
-        local scores = getScores(model)
+    local function appearance(entry, model, scores)
+        local info = {}
+        local stats = entry.player and entry.player:FindFirstChild("CharacterStats")
+        local function field(name)
+            local item = stats and stats:FindFirstChild(name)
+            return item and item:IsA("ValueBase") and item.Value or nil
+        end
+        local function listed(folder, name)
+            return type(name) == "string" and name ~= "" and folder and folder:FindFirstChild(name) ~= nil
+        end
+        local hairs = ReplicatedStorage:FindFirstChild("Hairs")
+        for _, fieldName in ipairs({"Hair", "Hair2"}) do
+            local name = field(fieldName)
+            if listed(hairs, name) then info[fieldName] = name end
+        end
+        if not info.Hair then
+            local candidates = sortedCandidates(scores, "Hairs")
+            if #candidates > 0 then info.Hair = candidates[1].name; info.hairSource = "shared mesh" end
+        end
+        -- When no shared mesh exists, a clearly named hair accessory can be
+        -- compared with catalogue names. This is a name heuristic, not image matching.
+        if not info.Hair and hairs then
+            local bestName, bestScore
+            for _, obj in ipairs(model:GetDescendants()) do
+                if obj:IsA("Accessory") and obj.Name:lower():find("hair", 1, true) then
+                    local name = obj.Name:lower():gsub("[^%w]", ""):gsub("hair", "")
+                    if #name >= 4 then
+                        for _, candidate in ipairs(hairs:GetChildren()) do
+                            local key = candidate.Name:lower():gsub("[^%w]", ""):gsub("hair", "")
+                            if #key >= 4 and (name:find(key, 1, true) or key:find(name, 1, true)) then
+                                local score = math.min(#name, #key) / math.max(#name, #key)
+                                if not bestScore or score > bestScore or (score == bestScore and candidate.Name < bestName) then
+                                    bestName, bestScore = candidate.Name, score
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            if bestName then info.Hair, info.hairSource = bestName, "name estimate" end
+        end
+        local function nameEstimate(folder)
+            local head = model:FindFirstChild("Head")
+            if not head or not folder then return nil end
+            local bestName, bestScore
+            for _, decal in ipairs(head:GetDescendants()) do
+                if decal:IsA("Decal") or decal:IsA("Texture") then
+                    local source = decal.Name:lower():gsub("[^%w]", ""):gsub("face", "")
+                    if #source >= 4 and source ~= "decal" and source ~= "texture" and source ~= "mouth" and source ~= "brows" then
+                        for _, candidate in ipairs(folder:GetChildren()) do
+                            local name = candidate.Name:lower():gsub("[^%w]", ""):gsub("face", "")
+                            if #name >= 4 and (source:find(name, 1, true) or name:find(source, 1, true)) then
+                                local score = math.min(#source, #name) / math.max(#source, #name)
+                                if not bestScore or score > bestScore or (score == bestScore and candidate.Name < bestName) then
+                                    bestName, bestScore = candidate.Name, score
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            return bestName
+        end
+        local details = ReplicatedStorage:FindFirstChild("FaceDetails")
+        local mapped = {}
+        for _, c in ipairs(sortedCandidates(scores, "FaceDetails")) do
+            local group, name = c.name:match("^(%w+): (.+)$")
+            if group and not mapped[group] then mapped[group] = name end
+        end
+        local hasDetails = false
+        for _, group in ipairs({"Eyes", "Mouth", "Brows"}) do
+            local folder = details and details:FindFirstChild(group)
+            local name = field(group)
+            if not listed(folder, name) then name = mapped[group] end
+            if listed(folder, name) then info[group], hasDetails = name, true end
+        end
+        if not hasDetails then
+            local folder = ReplicatedStorage:FindFirstChild("Faces")
+            local name = field("Face")
+            if not listed(folder, name) then
+                local faces = sortedCandidates(scores, "Faces")
+                name = faces[1] and faces[1].name
+            end
+            if listed(folder, name) then info.Face = name end
+        end
+        if not hasDetails and not info.Face then
+            -- Name matching is a last resort, not image-based facial recognition.
+            local folder = ReplicatedStorage:FindFirstChild("Faces")
+            local name = nameEstimate(folder)
+            if listed(folder, name) then
+                info.Face, info.faceSource = name, "name estimate"
+            else
+                for _, group in ipairs({"Eyes", "Mouth", "Brows"}) do
+                    local detailsFolder = details and details:FindFirstChild(group)
+                    local guess = nameEstimate(detailsFolder)
+                    if listed(detailsFolder, guess) then info[group], info.faceSource = guess, "name estimate" end
+                end
+            end
+        end
+        for _, name in ipairs({"HairColor", "HairColor2", "SkinColor"}) do
+            local value = field(name)
+            if typeof(value) == "Color3" then info[name] = value end
+        end
+        if not info.SkinColor then
+            local head = model:FindFirstChild("Head")
+            if head and head:IsA("BasePart") and typeof(head.Color) == "Color3" then info.SkinColor = head.Color; info.skinSource = "head estimate" end
+        end
+        -- Only infer hair tint from an explicitly named hair accessory.
+        if not info.HairColor and info.Hair then
+            for _, obj in ipairs(model:GetChildren()) do
+                if obj:IsA("Accessory") and obj.Name:lower():find("hair", 1, true) then
+                    local handle = obj:FindFirstChild("Handle")
+                    if handle and handle:IsA("BasePart") and typeof(handle.Color) == "Color3" then info.HairColor = handle.Color; break end
+                end
+            end
+        end
+        return info
+    end
+    local function sameValue(a, b)
+        if typeof(a) == "Color3" and typeof(b) == "Color3" then
+            return math.abs(a.R - b.R) <= 1/255 and math.abs(a.G - b.G) <= 1/255 and math.abs(a.B - b.B) <= 1/255
+        end
+        return a == b
+    end
+    local function rgb(color)
+        return string.format("%d,%d,%d", math.round(color.R * 255), math.round(color.G * 255), math.round(color.B * 255))
+    end
+    local function showMatches(entry)
+        local model = entry.player and entry.player.Character or entry.model
+        if not model then error("character unavailable") end
+        local scores = getScores(model, entry.player)
+        local info = appearance(entry, model, scores)
         local function summary(group)
             local candidates = sortedCandidates(scores, group)
             local out = {}
@@ -3239,14 +3404,23 @@ do
         armorResult:Set("Armor matches: " .. summary("Armors"))
         headResult:Set("Helmet matches: " .. summary("Helmets"))
         accessoryResult:Set("Accessory matches: " .. summary("Accessories"))
-        hairResult:Set("Hair matches: " .. summary("Hairs"))
-        faceResult:Set("Face detail matches: " .. summary("FaceDetails"))
+        hairResult:Set("Hair matches: " .. (info.Hair and (info.Hair .. " (" .. (info.hairSource or "player stats") .. ")") or summary("Hairs")))
+        local parts = {}
+        for _, name in ipairs({"Face", "Eyes", "Mouth", "Brows"}) do if info[name] then table.insert(parts, name .. ": " .. info[name]) end end
+        faceResult:Set("Face detail matches: " .. (#parts > 0 and (table.concat(parts, ", ") .. (info.faceSource and " (name estimate)" or "")) or "none identified; no safe visual estimate"))
+        local head = model:FindFirstChild("Head")
+        local stats = entry.player and entry.player:FindFirstChild("CharacterStats")
+        local skin = stats and stats:FindFirstChild("SkinColor")
+        local color = skin and skin:IsA("Color3Value") and skin.Value or (head and head:IsA("BasePart") and head.Color)
+        if typeof(color) == "Color3" then
+            colorResult:Set(string.format("Outfit colors: skin RGB %d,%d,%d%s", math.round(color.R * 255), math.round(color.G * 255), math.round(color.B * 255), skin and " (player stats)" or " (head estimate)"))
+        else colorResult:Set("Outfit colors: skin unavailable") end
         result:Set("Outfit finder: shared assets only | no changes made")
         equipStatus:Set("Outfit vanity: press equip to preview")
     end
     local function refresh()
         entries = {}
-        plan, planSelection = nil, nil
+        plan, planSelection, planCharacter = nil, nil, nil
         equipToken += 1
         equipStatus:Set("Outfit vanity: select an outfit")
         local mobFolder = ReplicatedStorage:FindFirstChild("Mobs")
@@ -3254,9 +3428,12 @@ do
         for _, pair in ipairs({{"Enemy", mobFolder}, {"NPC", npcFolder}}) do
             if pair[2] then
                 for _, model in ipairs(pair[2]:GetChildren()) do
-                    if model:IsA("Model") then entries[pair[1] .. ": " .. model.Name] = model end
+                    if model:IsA("Model") then entries[pair[1] .. ": " .. model.Name] = {model = model} end
                 end
             end
+        end
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LP and player.Character then entries["Player: " .. player.Name] = {player = player} end
         end
         local names = {}
         for name in pairs(entries) do
@@ -3265,7 +3442,7 @@ do
         table.sort(names)
         selection = nil
         armorResult:Set("Armor matches: --"); headResult:Set("Helmet matches: --")
-        accessoryResult:Set("Accessory matches: --"); hairResult:Set("Hair matches: --"); faceResult:Set("Face detail matches: --")
+        accessoryResult:Set("Accessory matches: --"); hairResult:Set("Hair matches: --"); faceResult:Set("Face detail matches: --"); colorResult:Set("Outfit colors: --")
         if dropdown then dropdown:Refresh(#names > 0 and names or {"No Results"}, true) end
         result:Set("Outfit finder: " .. #names .. " models | select one to preview")
     end
@@ -3281,19 +3458,19 @@ do
                 if not ok then result:Set("Outfit finder: scan failed"); warn("Outfit finder failed:", err) end
             else
                 entries, index, selection = {}, {}, nil
-                plan, planSelection = nil, nil
+                plan, planSelection, planCharacter = nil, nil, nil
                 equipToken += 1
                 equipStatus:Set("Outfit vanity: finder disabled")
                 if dropdown then dropdown:Refresh({"No Results"}, true) end
                 result:Set("Outfit finder: disabled | no changes made")
                 armorResult:Set("Armor matches: --"); headResult:Set("Helmet matches: --")
-                accessoryResult:Set("Accessory matches: --"); hairResult:Set("Hair matches: --"); faceResult:Set("Face detail matches: --")
+                accessoryResult:Set("Accessory matches: --"); hairResult:Set("Hair matches: --"); faceResult:Set("Face detail matches: --"); colorResult:Set("Outfit colors: --")
             end
         end,
     })
     MiscTab:CreateInput({
         Name = "Search Outfit Character",
-        PlaceholderText = "NPC or enemy name",
+        PlaceholderText = "NPC, enemy or player name",
         RemoveTextAfterFocusLost = false,
         Callback = function(text)
             query = type(text) == "string" and text:lower() or ""
@@ -3306,7 +3483,7 @@ do
         CurrentOption = {"No Results"},
         Callback = function(option)
             selection = option and option[1]
-            plan, planSelection = nil, nil
+            plan, planSelection, planCharacter = nil, nil, nil
             equipToken += 1
             local model = enabled and entries[selection]
             if not model then return end
@@ -3336,8 +3513,81 @@ do
         if not value or not value:IsA("ValueBase") then return nil end
         return value.Value == name
     end
-    local function createPlan(model)
-        local scores, actions = getScores(model), {}
+    -- Dyler's slots: helmet 0, armor 1, accessory index + 1.
+    local function vanitySlot(group, name)
+        if group == "Accessories" then
+            local list = LP:FindFirstChild("VanityAccessories")
+            if list then
+                for _, value in ipairs(list:GetChildren()) do
+                    local n = tonumber(value.Name)
+                    if n and n >= 1 and n <= 5 and n % 1 == 0 and value:IsA("ValueBase") and value.Value == name then
+                        return value, n + 1
+                    end
+                end
+            end
+        else
+            local stats = LP:FindFirstChild("CharacterStats")
+            local value = stats and stats:FindFirstChild(group == "Armors" and "VanityArmor" or "VanityHelmet")
+            if value and value:IsA("ValueBase") and value.Value == name then return value, group == "Armors" and 1 or 0 end
+        end
+        return nil
+    end
+    local function sourceDye(entry, model, group, name)
+        if entry.player then
+            local sourceValue
+            if group == "Accessories" then
+                local vanity = entry.player:FindFirstChild("VanityAccessories")
+                local equipped = entry.player:FindFirstChild("EquippedAccessories")
+                if vanity then
+                    for _, v in ipairs(vanity:GetChildren()) do if v:IsA("ValueBase") and v.Value == name then sourceValue = v; break end end
+                end
+                if not sourceValue and equipped then
+                    for _, v in ipairs(equipped:GetChildren()) do
+                        local vv = vanity and vanity:FindFirstChild(v.Name)
+                        if v:IsA("ValueBase") and v.Value == name and (not vv or vv.Value == "") then sourceValue = v; break end
+                    end
+                end
+            else
+                local stats = entry.player:FindFirstChild("CharacterStats")
+                local vanity = stats and stats:FindFirstChild(group == "Armors" and "VanityArmor" or "VanityHelmet")
+                local equipped = stats and stats:FindFirstChild(group == "Armors" and "Armor" or "Helmet")
+                local visible = vanity and vanity:IsA("ValueBase") and vanity.Value ~= "" and vanity or equipped
+                if visible and visible:IsA("ValueBase") and visible.Value == name then sourceValue = visible end
+            end
+            if sourceValue then
+                local color = sourceValue:GetAttribute("Dye")
+                if color == nil or typeof(color) == "Color3" then return true, color, sourceValue:GetAttribute("TX") == true, "player stats" end
+            end
+            return false
+        end
+        -- NPC dye state is not exposed; these are best-effort visible tints.
+        if group == "Armors" then
+            local shirt = model:FindFirstChildOfClass("Shirt")
+            if shirt and typeof(shirt.Color3) == "Color3" then return true, shirt.Color3, false, "shirt tint estimate" end
+        else
+            local folder = ReplicatedStorage:FindFirstChild(group)
+            local template = folder and folder:FindFirstChild(name)
+            if template then
+                local itemAssets = assets(template)
+                for _, part in ipairs(model:GetDescendants()) do
+                    if part:IsA("SpecialMesh") or part:IsA("MeshPart") then
+                        local id = asset(part.MeshId)
+                        local base = part:IsA("BasePart") and part or part.Parent
+                        if id and itemAssets["mesh:" .. id] and base and base:IsA("BasePart") and typeof(base.Color) == "Color3" then
+                            local texture = part:IsA("SpecialMesh") and part.TextureId or part.TextureID
+                            local textured = type(texture) == "string" and texture ~= ""
+                            return true, base.Color, textured, "part tint estimate"
+                        end
+                    end
+                end
+            end
+        end
+        return false
+    end
+    local function createPlan(entry)
+        local model = entry.player and entry.player.Character or entry.model
+        if not model then error("character unavailable") end
+        local scores, actions, desired = getScores(model, entry.player), {}, {}
         for _, group in ipairs({"Armors", "Helmets", "Accessories"}) do
             local folder = LP:FindFirstChild(group)
             local count = 0
@@ -3346,70 +3596,154 @@ do
                     local item = folder:FindFirstChild(candidate.name)
                     local current = vanityContains(group, candidate.name)
                     -- Follow the game's equipment list: actual inventory BoolValues only.
-                    if item and item:IsA("BoolValue") and current == false then
-                        table.insert(actions, {group = group, name = candidate.name, slot = group == "Armors" and 1 or group == "Helmets" and 0 or 3})
+                    if current ~= nil and (current or (item and item:IsA("BoolValue"))) then
+                        table.insert(desired, {group = group, name = candidate.name})
+                        if not current then
+                            table.insert(actions, {group = group, name = candidate.name, slot = group == "Armors" and 1 or group == "Helmets" and 0 or 3})
+                        end
                         count += 1
                         if count >= (group == "Accessories" and 5 or 1) then break end
                     end
                 end
             end
         end
+        local info = appearance(entry, model, scores)
+        local ownStats = LP:FindFirstChild("CharacterStats")
+        local mappings = {
+            {"Hair", 0}, {"Hair2", 10}, {"HairColor", 1}, {"HairColor2", 11},
+            {"Face", 2}, {"Eyes", 4}, {"Mouth", 5}, {"Brows", 6}, {"SkinColor", 3},
+        }
+        for _, mapping in ipairs(mappings) do
+            local name, code = mapping[1], mapping[2]
+            local own = ownStats and ownStats:FindFirstChild(name)
+            local value = info[name]
+            if own and own:IsA("ValueBase") and value ~= nil and not sameValue(own.Value, value) then
+                table.insert(actions, {kind = "hair", field = name, code = code, value = value,
+                    source = name == "Hair" and info.hairSource or name == "SkinColor" and info.skinSource or ((name == "Face" or name == "Eyes" or name == "Mouth" or name == "Brows") and info.faceSource or nil)})
+            end
+        end
+        for _, item in ipairs(desired) do
+            local found, color, tx, source = sourceDye(entry, model, item.group, item.name)
+            if found then
+                local current = vanitySlot(item.group, item.name)
+                local dye = current and current:GetAttribute("Dye")
+                local already = current and sameValue(dye, color) and (color == nil or (current:GetAttribute("TX") == true) == tx)
+                if not already then table.insert(actions, {kind = "dye", group = item.group, name = item.name, color = color, tx = tx, source = source}) end
+            end
+        end
         return actions
     end
     local function describePlan(actions)
         local names = {}
-        for _, action in ipairs(actions) do table.insert(names, action.group .. ": " .. action.name) end
+        for _, action in ipairs(actions) do
+            if action.kind == "hair" then
+                local value = typeof(action.value) == "Color3" and ("RGB " .. rgb(action.value)) or tostring(action.value)
+                table.insert(names, action.field .. ": " .. value .. (action.source and (" (" .. action.source .. ")") or ""))
+            elseif action.kind == "dye" then
+                table.insert(names, "Dye " .. action.name .. ": " .. (action.color and ("RGB " .. rgb(action.color)) or "remove dye") .. " (" .. action.source .. ")" .. (action.color and (action.tx and " [textured]" or " [pure]") or ""))
+            else table.insert(names, action.group .. ": " .. action.name) end
+        end
         return table.concat(names, " | ")
     end
     MiscTab:CreateButton({
         Name = "Equip Matched Vanity (Confirm Twice)",
         Callback = function()
             if busy then equipStatus:Set("Outfit vanity: request in progress"); return end
-            local model = enabled and selection and entries[selection]
-            if not model then equipStatus:Set("Outfit vanity: select an outfit first"); return end
-            local remote = GetRemote("Armor")
-            if not remote then equipStatus:Set("Outfit vanity: Armor remote unavailable"); return end
+            local entry = enabled and selection and entries[selection]
+            if not entry then equipStatus:Set("Outfit vanity: select an outfit first"); return end
             if not plan or planSelection ~= selection then
-                local ok, actions = pcall(createPlan, model)
+                local ok, actions = pcall(createPlan, entry)
                 if not ok then equipStatus:Set("Outfit vanity: cannot inspect inventory"); return end
-                if #actions == 0 then equipStatus:Set("Outfit vanity: no new inventory matches or vanity data missing"); return end
-                plan, planSelection = actions, selection
-                equipStatus:Set("Preview: " .. describePlan(plan) .. " | replaces vanity; no auto-restore | press again to request")
+                if #actions == 0 then equipStatus:Set("Outfit vanity: no new usable matches or appearance data missing"); return end
+                plan, planSelection, planCharacter = actions, selection, entry.player and entry.player.Character or entry.model
+                equipStatus:Set("Preview: " .. describePlan(plan) .. " | changes appearance/dyes; costs possible, no auto-restore | press again to request")
                 return
             end
+            local sourceCharacter = entry.player and entry.player.Character or entry.model
+            if sourceCharacter ~= planCharacter then
+                plan, planSelection, planCharacter = nil, nil, nil
+                equipStatus:Set("Outfit vanity: source changed; preview again")
+                return
+            end
+            for _, action in ipairs(plan) do
+                local required = action.kind == "hair" and "Hair" or action.kind == "dye" and "Dye" or "Armor"
+                if not GetRemote(required) then
+                    equipStatus:Set("Outfit vanity: " .. required .. " remote unavailable; no requests sent")
+                    return
+                end
+            end
             local actions, selected, token = plan, selection, equipToken
-            plan, planSelection = nil, nil
+            plan, planSelection, planCharacter = nil, nil, nil
             busy = true
-            equipStatus:Set("Outfit vanity: requesting " .. #actions .. " items")
+            equipStatus:Set("Outfit vanity: requesting " .. #actions .. " changes")
             task.spawn(function()
-                local completed = {}
+                local completed, completedCount = {}, 0
                 local ok, message = pcall(function()
                     for _, action in ipairs(actions) do
-                        if token ~= equipToken or not enabled or selection ~= selected then return "cancelled" end
-                        if GetRemote("Armor") ~= remote then return "remote changed; stopped" end
-                        local folder = LP:FindFirstChild(action.group)
-                        local item = folder and folder:FindFirstChild(action.name)
-                        if not item or not item:IsA("BoolValue") then return action.name .. " no longer in inventory; stopped" end
-                        local current = vanityContains(action.group, action.name)
-                        if current == nil then return "vanity state unavailable; stopped" end
-                        if not current then
-                            remote:FireServer(action.slot, item, {V = true, F = false})
-                            local deadline = os.clock() + 3
-                            repeat
-                                task.wait(0.1)
-                                if token ~= equipToken or not enabled or selection ~= selected then return "cancelled; check vanity" end
-                                current = vanityContains(action.group, action.name)
-                                if current == nil then return "vanity state unavailable; stopped" end
-                            until current or os.clock() >= deadline
-                            if not current then return action.name .. " unconfirmed; stopped" end
+                        if token ~= equipToken or not enabled or selection ~= selected or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled" end
+                        if action.kind == "dye" then
+                            local remote = GetRemote("Dye")
+                            local slot, number = vanitySlot(action.group, action.name)
+                            if not remote or not slot then return action.name .. " dye slot unavailable; stopped" end
+                            local function confirmed()
+                                local actual = slot:GetAttribute("Dye")
+                                return sameValue(actual, action.color) and (action.color == nil or (slot:GetAttribute("TX") == true) == action.tx)
+                            end
+                            if not confirmed() then
+                                if action.color then remote:FireServer(number, action.color, action.tx) else remote:FireServer(number) end
+                                local deadline = os.clock() + 3
+                                repeat
+                                    task.wait(0.1)
+                                    if token ~= equipToken or not enabled or selection ~= selected or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled; check dyes" end
+                                    local current, slotNumber = vanitySlot(action.group, action.name)
+                                    if GetRemote("Dye") ~= remote or current ~= slot or slotNumber ~= number then return "dye slot changed; stopped" end
+                                until confirmed() or os.clock() >= deadline
+                                if not confirmed() then return action.name .. " dye unconfirmed; stopped" end
+                            end
+                        elseif action.kind == "hair" then
+                            local remote = GetRemote("Hair")
+                            local ownStats = LP:FindFirstChild("CharacterStats")
+                            local valueObject = ownStats and ownStats:FindFirstChild(action.field)
+                            if not remote or not valueObject or not valueObject:IsA("ValueBase") then return action.field .. " unavailable; stopped" end
+                            if not sameValue(valueObject.Value, action.value) then
+                                remote:FireServer(action.code, action.value)
+                                local deadline = os.clock() + 3
+                                repeat
+                                    task.wait(0.1)
+                                    if token ~= equipToken or not enabled or selection ~= selected or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled; check appearance" end
+                                    if GetRemote("Hair") ~= remote or valueObject.Parent ~= ownStats then return "appearance state changed; stopped" end
+                                until sameValue(valueObject.Value, action.value) or os.clock() >= deadline
+                                if not sameValue(valueObject.Value, action.value) then return action.field .. " unconfirmed; stopped" end
+                            end
+                        else
+                            local remote = GetRemote("Armor")
+                            if not remote then return "Armor remote unavailable; stopped" end
+                            local folder = LP:FindFirstChild(action.group)
+                            local item = folder and folder:FindFirstChild(action.name)
+                            if not item or not item:IsA("BoolValue") then return action.name .. " no longer in inventory; stopped" end
+                            local current = vanityContains(action.group, action.name)
+                            if current == nil then return "vanity state unavailable; stopped" end
+                            if not current then
+                                remote:FireServer(action.slot, item, {V = true, F = false})
+                                local deadline = os.clock() + 3
+                                repeat
+                                    task.wait(0.1)
+                                    if token ~= equipToken or not enabled or selection ~= selected or (entry.player and entry.player.Character ~= sourceCharacter) then return "cancelled; check vanity" end
+                                    if GetRemote("Armor") ~= remote then return "remote changed; stopped" end
+                                    current = vanityContains(action.group, action.name)
+                                    if current == nil then return "vanity state unavailable; stopped" end
+                                until current or os.clock() >= deadline
+                                if not current then return action.name .. " unconfirmed; stopped" end
+                            end
+                            table.insert(completed, action)
                         end
-                        table.insert(completed, action)
+                        completedCount += 1
                         -- Stop if a later accessory request displaced an earlier match.
                         for _, previous in ipairs(completed) do
                             if not vanityContains(previous.group, previous.name) then return "previous match replaced; stopped" end
                         end
                     end
-                    return "confirmed " .. #completed .. " / " .. #actions .. " items"
+                    return "confirmed " .. completedCount .. " / " .. #actions .. " changes"
                 end)
                 busy = false
                 equipStatus:Set("Outfit vanity: " .. (ok and message or "request failed; check vanity"))

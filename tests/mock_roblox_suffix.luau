@@ -774,7 +774,7 @@ assert(task.step(equipThread) == 0.1 and #equipCalls == 1)
 assert(task.step(equipThread) == 0.1 and #equipCalls == 2)
 assert(task.step(equipThread) == 0.1 and #equipCalls == 3)
 task.step(equipThread)
-assert(equipStatus.text == "Outfit vanity: confirmed 3 / 3 items")
+assert(equipStatus.text == "Outfit vanity: confirmed 3 / 3 changes")
 assert(equipCalls[1][1] == 1 and equipCalls[1][2] == giItem and equipCalls[2][1] == 0 and equipCalls[2][2] == helmetItem and equipCalls[3][1] == 3 and equipCalls[3][2] == scarfItem)
 for _, call in ipairs(equipCalls) do assert(call[3].V == true and call[3].F == false, "requests must target vanity mode") end
 -- Requests with no replicated acknowledgement stop the sequence.
@@ -815,4 +815,136 @@ finderSearch("nonexistent")
 assert(controls["Outfit Character"].options[1] == "No Results")
 finderToggle(false)
 assert(armorMatch.text == "Armor matches: --" and finderStatus.text == "Outfit finder: disabled | no changes made")
+-- Player lookups use replicated stats when available; requests are previewed
+-- and confirmed individually, including Dyler's slot and RGB conventions.
+local hairTemplates = storage:Add(node("Hairs", "Folder"))
+local messy = hairTemplates:Add(node("MessyHair", "Accessory"))
+local messyMesh = messy:Add(node("Mesh", "SpecialMesh"))
+messyMesh.MeshId = "rbxassetid://77"
+local faces = storage:Add(node("Faces", "Folder"))
+local smile = faces:Add(node("Smile", "Decal"))
+smile.Texture = "rbxassetid://880"
+local other = node("Other", "Player")
+local otherCharacter, otherFace = appearanceCharacter(Enum.HumanoidRigType.R6)
+otherFace.Texture = smile.Texture
+other.Character = otherCharacter
+local otherStats = other:Add(node("CharacterStats", "Folder"))
+local function stat(parent, name, class, value)
+    local item = parent:Add(node(name, class)); item.Value = value; return item
+end
+stat(otherStats, "Hair", "StringValue", "MessyHair")
+stat(otherStats, "Face", "StringValue", "Smile")
+local targetHairColor = Color3.fromRGB(200, 100, 50)
+local targetSkin = Color3.fromRGB(220, 180, 140)
+stat(otherStats, "HairColor", "Color3Value", targetHairColor)
+stat(otherStats, "SkinColor", "Color3Value", targetSkin)
+local targetArmor = stat(otherStats, "VanityArmor", "StringValue", "Martial Kai Gi")
+local targetHelmet = stat(otherStats, "VanityHelmet", "StringValue", "Martial Headband")
+local targetVanity = other:Add(node("VanityAccessories", "Folder"))
+local targetSlot = stat(targetVanity, "1", "StringValue", "Winter Scarf")
+local targetEquipped = other:Add(node("EquippedAccessories", "Folder"))
+stat(targetEquipped, "1", "StringValue", "Other accessory")
+local armorColor, helmetColor, scarfColor = Color3.fromRGB(12, 34, 56), Color3.fromRGB(23, 45, 67), Color3.fromRGB(34, 56, 78)
+targetArmor:SetAttribute("Dye", armorColor); targetArmor:SetAttribute("TX", false)
+targetHelmet:SetAttribute("Dye", helmetColor); targetHelmet:SetAttribute("TX", true)
+targetSlot:SetAttribute("Dye", scarfColor); targetSlot:SetAttribute("TX", false)
+local ownHair = stat(vanityStats, "Hair", "StringValue", "OldHair")
+local ownFace = stat(vanityStats, "Face", "StringValue", "OldFace")
+local ownHairColor = stat(vanityStats, "HairColor", "Color3Value", Color3.fromRGB(0, 0, 0))
+local ownSkin = stat(vanityStats, "SkinColor", "Color3Value", Color3.fromRGB(1, 2, 3))
+vanityArmor.Value, vanityHelmet.Value = "Martial Kai Gi", "Martial Headband"
+local ownSlot = vanityAccessories:FindFirstChild("1")
+ownSlot.Value = "Winter Scarf"
+players.members = {player, other}
+local hairRemote = replacementRemotes:Add(node("Hair", "RemoteEvent"))
+local dyeRemote = replacementRemotes:Add(node("Dye", "RemoteEvent"))
+local hairCalls, dyeCalls = {}, {}
+function hairRemote:FireServer(code, value)
+    table.insert(hairCalls, {code, value})
+    local item = ({[0] = ownHair, [1] = ownHairColor, [2] = ownFace, [3] = ownSkin})[code]
+    assert(item, "unexpected Hair operation")
+    item.Value = value
+end
+function dyeRemote:FireServer(code, value, tx)
+    table.insert(dyeCalls, {code, value, tx})
+    local item = ({[0] = vanityHelmet, [1] = vanityArmor, [2] = ownSlot})[code]
+    assert(item, "unexpected Dye slot")
+    item:SetAttribute("Dye", value); item:SetAttribute("TX", tx)
+end
+finderToggle(true)
+finderSearch("other")
+assert(controls["Outfit Character"].options[1] == "Player: Other")
+finderSelect({"Player: Other"})
+assert(labels["Hair matches: --"].text:find("MessyHair", 1, true))
+assert(labels["Face detail matches: --"].text:find("Face: Smile", 1, true))
+assert(labels["Outfit colors: --"].text:find("220,180,140", 1, true))
+local callsBefore = #hairCalls + #dyeCalls
+equipOutfit()
+assert(#hairCalls + #dyeCalls == callsBefore and equipStatus.text:find("Dye Martial Kai Gi", 1, true), "preview contains dyes without sending")
+assert(equipStatus.text:find("Hair: MessyHair", 1, true) and equipStatus.text:find("Face: Smile", 1, true))
+dyeRemote.Name = "MissingDye"
+equipOutfit()
+assert(#hairCalls + #dyeCalls == callsBefore and equipStatus.text:find("Dye remote unavailable", 1, true), "all required remotes are checked before changes")
+dyeRemote.Name = "Dye"
+equipOutfit()
+local appearanceThread = task.threads[#task.threads]
+for i = 1, 7 do assert(task.step(appearanceThread) == 0.1) end
+task.step(appearanceThread)
+assert(equipStatus.text == "Outfit vanity: confirmed 7 / 7 changes")
+assert(#hairCalls == 4 and #dyeCalls == 3)
+assert(ownHair.Value == "MessyHair" and ownFace.Value == "Smile" and ownSkin.Value == targetSkin)
+assert(dyeCalls[1][1] == 1 and dyeCalls[1][2] == armorColor and dyeCalls[1][3] == false)
+assert(dyeCalls[2][1] == 0 and dyeCalls[2][2] == helmetColor and dyeCalls[2][3] == true)
+assert(dyeCalls[3][1] == 2 and dyeCalls[3][2] == scarfColor)
+-- Source respawning after preview invalidates it before any request.
+ownHair.Value = "OldHair"
+equipOutfit()
+local beforeStale = #hairCalls + #dyeCalls
+other.Character = appearanceCharacter(Enum.HumanoidRigType.R6)
+equipOutfit()
+assert(#hairCalls + #dyeCalls == beforeStale and equipStatus.text == "Outfit vanity: source changed; preview again")
+-- When a selected player's source had no dye, use Dyler's remove form.
+other.Character = otherCharacter
+targetArmor:SetAttribute("Dye", nil)
+ownHair.Value = "MessyHair"
+equipOutfit(); equipOutfit()
+local removeThread = task.threads[#task.threads]
+assert(task.step(removeThread) == 0.1)
+task.step(removeThread)
+assert(dyeCalls[#dyeCalls][1] == 1 and dyeCalls[#dyeCalls][2] == nil and vanityArmor:GetAttribute("Dye") == nil)
+finderToggle(false)
+-- NPC face/hair fallbacks are explicitly name estimates, not pixel matching.
+local npcHead = source:Add(node("Head", "Part"))
+npcHead.Color = Color3.fromRGB(120, 140, 160)
+local npcFace = npcHead:Add(node("SmilingFace", "Decal"))
+npcFace.Texture = "rbxassetid://999999"
+local namedFace = faces:Add(node("Smiling", "Decal"))
+namedFace.Texture = "rbxassetid://42"
+local namedHair = source:Add(node("MessyHairStyle", "Accessory"))
+local namedHandle = namedHair:Add(node("Handle", "Part"))
+namedHandle.Color = Color3.fromRGB(10, 20, 30)
+kaiShirt.Color3 = Color3.fromRGB(31, 41, 51)
+local npcBand = npcHead:Add(node("Band", "Part"))
+npcBand.Color = Color3.fromRGB(61, 71, 81)
+local npcBandMesh = npcBand:Add(node("Mesh", "SpecialMesh"))
+npcBandMesh.MeshId, npcBandMesh.TextureId = "rbxassetid://20407184", "rbxassetid://44"
+finderToggle(true)
+finderSearch("kai guy")
+finderSelect({"Enemy: Kai Guy"})
+assert(labels["Hair matches: --"].text:find("name estimate", 1, true))
+assert(labels["Face detail matches: --"].text:find("name estimate", 1, true))
+assert(labels["Outfit colors: --"].text:find("120,140,160", 1, true))
+ownHair.Value = "OldHair"
+equipOutfit()
+assert(equipStatus.text:find("Dye Martial Kai Gi: RGB 31,41,51 (shirt tint estimate)", 1, true))
+assert(equipStatus.text:find("Dye Martial Headband: RGB 61,71,81 (part tint estimate)", 1, true))
+assert(equipStatus.text:find("Hair: MessyHair (name estimate)", 1, true))
+assert(equipStatus.text:find("Face: Smiling (name estimate)", 1, true))
+equipOutfit()
+local npcThread = task.threads[#task.threads]
+for i = 1, 6 do assert(task.step(npcThread) == 0.1) end
+task.step(npcThread)
+assert(equipStatus.text == "Outfit vanity: confirmed 6 / 6 changes")
+assert(dyeCalls[#dyeCalls][1] == 0 and dyeCalls[#dyeCalls][3] == true, "textured NPC helmet should retain texture mode")
+finderToggle(false)
 print("Roblox mock integration checks passed")

@@ -74,7 +74,7 @@ local function node(name, className)
     end
     function self:IsA(class)
         return self.ClassName == class or (class == "BasePart" and self.ClassName == "Part")
-            or (class == "ValueBase" and (self.ClassName == "IntValue" or self.ClassName == "NumberValue" or self.ClassName == "StringValue"))
+            or (class == "ValueBase" and (self.ClassName == "IntValue" or self.ClassName == "NumberValue" or self.ClassName == "StringValue" or self.ClassName == "BoolValue" or self.ClassName == "Color3Value"))
     end
     function self:IsDescendantOf(ancestor)
         local parent = self.Parent
@@ -104,7 +104,8 @@ local players = node("Players", "Players")
 local player = node("Tester", "Player")
 player.CharacterAdded = event()
 players.LocalPlayer = player
-function players:GetPlayers() return {player} end
+players.members = {player}
+function players:GetPlayers() return self.members end
 function players:GetPlayerFromCharacter(character)
     if player.Character == character then return player end
     return nil
@@ -141,7 +142,8 @@ local Instance = {new = function(class)
     table.insert(createdInstances, object)
     return object
 end}
-local Color3 = {fromRGB = function(r, g, b) return {r, g, b} end, new = function(r, g, b) return {r, g, b} end}
+local function color(r, g, b) return {__type = "Color3", R = r, G = g, B = b} end
+local Color3 = {fromRGB = function(r, g, b) return color(r/255, g/255, b/255) end, new = color}
 local Vector3 = {new = vector}
 local cfMeta = {__mul = function(a, b) return setmetatable({left = a, right = b}, getmetatable(a)) end}
 cfMeta.__index = {ToObjectSpace = function(self, other) return setmetatable({source = self, target = other}, cfMeta) end}
