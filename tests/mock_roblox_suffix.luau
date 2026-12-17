@@ -1246,121 +1246,109 @@ do
     assert(questStatus.text:find("quest folder changed; stopped", 1, true))
 end
 do
-    local ui = {InputBegan = event()}
-    services.UserInputService = ui
-    local modules = storage:Add(node("Modules", "Folder"))
-    local settings = modules:Add(node("SettingsModule", "ModuleScript"))
-    settings.mockModule = {CheckInputForKey = function(input, key) return key == "Technique" and input.code == "technique" end}
     local helper = storage:Add(node("PlayerHelper", "ModuleScript"))
     local technique = "Cuckoo Rush"
     helper.mockModule = {GetTechniqueForPlayer = function() return technique end}
     local char = node("KnifeCharacter", "Model")
     local hum = char:Add(node("Humanoid", "Humanoid")); hum.Health = 100
-    local knife = char:Add(node("Kitchen Knife", "Tool"))
+    local animator = hum:Add(node("Animator", "Animator")); animator.AnimationPlayed = event()
+    local knife = char:Add(node("Kitchen Knife", "Tool")); knife.Activated = event()
     knife:SetAttribute("ForcedTechnique", true); knife:SetAttribute("Technique", "Cuckoo Rush")
     local slash = knife:Add(node("Slash", "RemoteEvent"))
-    local bindable = knife:Add(node("HeavyEvent", "BindableEvent")); bindable.Event = event()
+    local animation = knife:Add(node("Slash1", "Animation")); animation.AnimationId = "rbxassetid://12345"
+    local unrelated = node("Other", "Animation"); unrelated.AnimationId = "rbxassetid://98765"
     local stats = player:Add(node("PlayerStats", "Folder"))
     local mana = stats:Add(node("Mana", "NumberValue")); mana.Value = 100
     player.Character = char
     local calls = {}
     function slash:FireServer(code) table.insert(calls, code) end
-    local toggle = controls["Kitchen Knife Secret Loop (Experimental)"].config.Callback
-    local button = controls["Start / Stop Kitchen Knife Loop"].config.Callback
-    local label = labels["Kitchen Knife loop: off"]
-    local screen = player:FindFirstChild("PlayerGui"):FindFirstChild("ScreenGui")
-    local prompts = screen:Add(node("SkillsPrompt", "Frame"))
-    local promptButton = prompts:Add(node("SkillExample", "TextButton"))
-    promptButton.InputBegan = event()
-    local skill = promptButton:Add(node("Skill", "TextLabel")); skill.Text = "Cuckoo Rush"
-    local mobile = screen:Add(node("MobileControls", "Frame"))
-    local main = mobile:Add(node("Main", "Frame"))
-    local mobileButton = main:Add(node("Technique", "TextButton"))
-    mobileButton.Text = "Cuckoo Rush"; mobileButton.InputBegan = event(); mobileButton.MouseButton1Down = event()
+    local toggle = controls["Auto Cuckoo Rush After Swing (Experimental)"].config.Callback
+    local label = labels["Cuckoo Rush after swing: off"]
     toggle(true)
-    local loadHelper, loadSettings, monitor = task.threads[#task.threads-2], task.threads[#task.threads-1], task.threads[#task.threads]
-    -- Manual start is independent of optional module loading.
-    button(); local immediate = task.threads[#task.threads]
-    assert(task.step(immediate) == 0.3)
-    button(); task.step(immediate)
-    assert(#calls == 0, "manual stop must cancel a pending request")
-    task.step(loadHelper); task.step(loadSettings)
-    assert(task.step(monitor) == 0.2)
+    local loadHelper, monitor = task.threads[#task.threads-1], task.threads[#task.threads]
+    task.step(loadHelper)
+    assert(task.step(monitor) == 0.2 and #calls == 0, "enabling must not attack")
     local before = #task.threads
-    ui.InputBegan:Fire({code = "technique"}, true)
-    assert(#task.threads == before, "processed inputs must not start the loop")
-    skill.Text = "Other Skill"
-    promptButton.InputBegan:Fire({UserInputState = Enum.UserInputState.Begin})
-    assert(#task.threads == before, "unrelated mobile skills must not start loop")
-    skill.Text = "Cuckoo Rush"
-    -- Skill prompt and HeavyEvent fire for the same touch: only one start.
-    promptButton.InputBegan:Fire({UserInputState = Enum.UserInputState.Begin})
-    bindable.Event:Fire(2)
-    assert(#task.threads == before + 1, "the GUI and HeavyEvent must not toggle twice")
+    animator.AnimationPlayed:Fire({Animation = unrelated})
+    assert(#calls == 0 and #task.threads == before, "unrelated animations must not attack")
+    knife.Activated:Fire()
     local worker = task.threads[#task.threads]
-    assert(task.step(worker) == 0.3 and #calls == 0)
-    assert(task.step(worker) == 0.12 and calls[1] == 1)
-    assert(label.text:find("1 swing / 0 technique", 1, true))
-    assert(near(task.step(worker), 0.63) and calls[2] == 3)
-    assert(label.text:find("1 swing / 1 technique", 1, true))
-    assert(task.step(worker) == 0.12 and calls[3] == 1)
-    mockClock += 1
-    promptButton.InputBegan:Fire({UserInputState = Enum.UserInputState.Begin})
-    task.step(worker)
-    assert(#calls == 3 and label.text:find("stopped", 1, true), "stop must cancel pending technique")
-    -- Mobile main button works even when the tool has no HeavyEvent.
-    bindable.Name = "OldHeavyEvent"
-    task.step(monitor)
-    mockClock += 1
-    mobileButton.InputBegan:Fire({UserInputState = Enum.UserInputState.Begin})
-    mobileButton.MouseButton1Down:Fire()
-    local mobileWorker = task.threads[#task.threads]
-    assert(task.step(mobileWorker) == 0.3)
-    assert(task.step(mobileWorker) == 0.12 and calls[#calls] == 1)
+    animator.AnimationPlayed:Fire({Animation = animation})
+    knife.Activated:Fire()
+    assert(#task.threads == before + 1, "repeated swing signals must not create extra loops")
+    assert(task.step(worker) == 0.12 and #calls == 0)
+    assert(task.step(worker) == 0.75 and calls[1] == 3)
+    assert(task.step(worker) == 0.75 and calls[2] == 3)
+    assert(label.text:find("2 technique requests", 1, true))
+    for _, code in ipairs(calls) do assert(code == 3, "helper must never send basic swings") end
+    toggle(false)
+    task.step(worker); task.step(monitor)
+    local count, threads = #calls, #task.threads
+    knife.Activated:Fire(); animator.AnimationPlayed:Fire({Animation = animation})
+    assert(#calls == count and #task.threads == threads and label.text == "Cuckoo Rush after swing: off")
+    -- Matching swing animation can independently start the loop.
+    toggle(true)
+    local helper2, monitor2 = task.threads[#task.threads-1], task.threads[#task.threads]
+    task.step(helper2); task.step(monitor2)
+    animator.AnimationPlayed:Fire({Animation = unrelated})
+    assert(#task.threads == threads + 2)
+    animator.AnimationPlayed:Fire({Animation = animation})
+    local viaAnimation = task.threads[#task.threads]
+    assert(task.step(viaAnimation) == 0.12)
     mana.Value = 5
-    task.step(mobileWorker)
-    assert(calls[#calls] == 1 and label.text:find("less than 10 mana", 1, true))
+    task.step(viaAnimation)
+    assert(#calls == count and label.text:find("less than 10 mana", 1, true))
     mana.Value = 100
     technique = "Different Technique"
-    button()
+    knife.Activated:Fire()
     assert(label.text:find("not Cuckoo Rush", 1, true))
     technique = "Cuckoo Rush"
-    button()
+    controls["Cuckoo Rush Repeat Seconds"].config.Callback("0.5")
+    controls["Cuckoo Rush First Request Delay"].config.Callback("0.2")
+    knife.Activated:Fire()
     local stale = task.threads[#task.threads]
-    assert(task.step(stale) == 0.3)
+    assert(task.step(stale) == 0.2)
     knife.Parent = nil
     task.step(stale)
     assert(label.text:find("equip Kitchen Knife", 1, true))
     knife.Parent = char
-    button()
-    local disabled = task.threads[#task.threads]
-    assert(task.step(disabled) == 0.3)
-    toggle(false)
-    task.step(disabled)
-    local count = #calls
-    mockClock += 1
-    ui.InputBegan:Fire({code = "technique"}, false)
-    promptButton.InputBegan:Fire({UserInputState = Enum.UserInputState.Begin})
-    mobileButton.MouseButton1Down:Fire()
-    assert(#calls == count and label.text == "Kitchen Knife loop: off")
-    task.step(monitor)
-    -- Missing helper/settings/mana must not block a manual request.
-    helper.mockModule = nil; settings.mockModule = nil; mana.Name = "OldMana"
-    toggle(true)
-    local secondMonitor = task.threads[#task.threads]
-    task.step(task.threads[#task.threads-2]); task.step(task.threads[#task.threads-1]); task.step(secondMonitor)
-    controls["Knife Loop Cycle Seconds"].config.Callback("3")
-    assert(label.text:find("cycle must", 1, true))
-    controls["Knife Swing to Technique Delay"].config.Callback("0.2")
-    button()
-    local replacedRemote = task.threads[#task.threads]
-    assert(task.step(replacedRemote) == 0.3)
-    assert(task.step(replacedRemote) == 0.2 and calls[#calls] == 1)
-    assert(near(task.step(replacedRemote), 0.55) and calls[#calls] == 3, "missing optional state must not block technique")
+    knife.Activated:Fire()
+    local replaced = task.threads[#task.threads]
+    assert(task.step(replaced) == 0.2)
     slash.Name = "OldSlash"
     knife:Add(node("Slash", "RemoteEvent"))
-    task.step(replacedRemote)
+    task.step(replaced)
     assert(label.text:find("remote changed", 1, true))
-    toggle(false); task.step(secondMonitor)
+    toggle(false); task.step(monitor2)
+    -- No helper or mana value: the actual tool activation still works.
+    helper.mockModule = nil; mana.Name = "OldMana"
+    local newRemote = knife:FindFirstChild("Slash")
+    function newRemote:FireServer(code) table.insert(calls, code) end
+    toggle(true)
+    local monitor3 = task.threads[#task.threads]
+    task.step(task.threads[#task.threads-1]); task.step(monitor3)
+    knife.Activated:Fire()
+    local noHelper = task.threads[#task.threads]
+    assert(task.step(noHelper) == 0.2)
+    assert(task.step(noHelper) == 0.5 and calls[#calls] == 3)
+    local newCharacter = node("Respawned", "Model")
+    local newHumanoid = newCharacter:Add(node("Humanoid", "Humanoid")); newHumanoid.Health = 100
+    local newKnife = newCharacter:Add(node("Kitchen Knife", "Tool")); newKnife.Activated = event()
+    newKnife:SetAttribute("ForcedTechnique", true); newKnife:SetAttribute("Technique", "Cuckoo Rush")
+    local respawnRemote = newKnife:Add(node("Slash", "RemoteEvent"))
+    function respawnRemote:FireServer(code) table.insert(calls, code) end
+    player.Character = newCharacter; player.CharacterAdded:Fire(newCharacter)
+    assert(label.text:find("character changed", 1, true))
+    task.step(noHelper)
+    newKnife.Activated:Fire()
+    local afterRespawn = task.threads[#task.threads]
+    assert(task.step(afterRespawn) == 0.2 and task.step(afterRespawn) == 0.5 and calls[#calls] == 3)
+    toggle(false)
+    local lastCount = #calls
+    toggle(true)
+    local monitor4 = task.threads[#task.threads]
+    task.step(afterRespawn); task.step(monitor3)
+    assert(#calls == lastCount, "an old loop must not resume after a rapid re-enable")
+    toggle(false); task.step(monitor4)
 end
 print("Roblox mock integration checks passed")
