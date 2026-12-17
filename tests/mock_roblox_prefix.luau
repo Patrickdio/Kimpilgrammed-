@@ -194,5 +194,9 @@ function RayfieldMock:CreateWindow()
     return window
 end
 local function loadstring() return function() return RayfieldMock end end
+local function require(module)
+    if module.mockModule then return module.mockModule end
+    error("mock module unavailable")
+end
 local firedPrompt = nil
 local function fireproximityprompt(value) firedPrompt = value end

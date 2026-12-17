@@ -1169,4 +1169,80 @@ do
     task.step(second)
     assert(newJumps.Value == 4 and newAgility.Value == 99, "disable stops writes without restoring old values")
 end
+do
+    local questStatus = labels["Quests: snapshot list; acceptance is server-controlled"]
+    local selectQuest = controls["Quest List"].config.Callback
+    local single = controls["Accept Selected Quest"].config.Callback
+    local all = controls["Accept All Quests (Confirm Twice / Cancel)"].config.Callback
+    local refresh = controls["Refresh Quest List from Game"].config.Callback
+    local list = controls["Quest List"].config.Options
+    assert(table.find(list, "Booksmart") and table.find(list, "Bounty: Bigfish") and table.find(list, "Let's Fly"))
+    single()
+    assert(questStatus.text == "Quests: select a quest first")
+    selectQuest({"First Impressions"})
+    single()
+    assert(questStatus.text == "Quests: player quest folder unavailable")
+    local folder = player:Add(node("Quests", "Folder"))
+    single()
+    assert(questStatus.text == "Quests: QuestStart remote unavailable")
+    local module = storage:Add(node("QuestModule", "ModuleScript"))
+    module.mockModule = {Dictionary = {Alpha = {}, Beta = {}, Gamma = {}}}
+    refresh()
+    task.step(task.threads[#task.threads])
+    assert(#controls["Quest List"].options == 3)
+    local liveRemotes = storage:FindFirstChild("Remotes")
+    local remote = liveRemotes:Add(node("QuestStart", "RemoteEvent"))
+    local calls = {}
+    function remote:FireServer(name)
+        table.insert(calls, name)
+        if name == "Alpha" then folder:Add(node(name, "BoolValue")) end
+    end
+    selectQuest({"Alpha"})
+    single()
+    local worker = task.threads[#task.threads]
+    assert(task.step(worker) == 0.5 and calls[1] == "Alpha")
+    assert(task.step(worker) == 1.5)
+    task.step(worker)
+    assert(questStatus.text:find("1 sent, 1 present, 0 unconfirmed", 1, true))
+    single()
+    assert(questStatus.text:find("already in your quest folder", 1, true))
+    all()
+    assert(#calls == 1 and questStatus.text:find("preview 2 missing", 1, true))
+    all()
+    local batch = task.threads[#task.threads]
+    assert(task.step(batch) == 0.5 and calls[2] == "Beta")
+    all() -- cancel after first send
+    task.step(batch)
+    assert(#calls == 2 and questStatus.text:find("cancelled; 1 sent, 0 present, 1 unconfirmed", 1, true))
+    all(); mockClock += 31; all()
+    assert(#calls == 2 and questStatus.text:find("preview", 1, true), "expired preview must not send")
+    all()
+    local batch2 = task.threads[#task.threads]
+    assert(task.step(batch2) == 0.5 and calls[3] == "Beta")
+    remote.Name = "OldQuestStart"
+    task.step(batch2)
+    assert(questStatus.text:find("remote changed; stopped", 1, true) == nil, "completion waits briefly for replication")
+    task.step(batch2)
+    assert(questStatus.text:find("remote changed; stopped", 1, true) and #calls == 3)
+    remote.Name = "QuestStart"
+    module.mockModule = nil
+    refresh(); task.step(task.threads[#task.threads])
+    assert(questStatus.text:find("keeping current list", 1, true) and #controls["Quest List"].options == 3)
+    remote.ClassName = "RemoteFunction"
+    selectQuest({"Beta"}); single()
+    assert(questStatus.text:find("remote unavailable", 1, true), "wrong remote class must be rejected")
+    remote.ClassName = "RemoteEvent"
+    function remote:FireServer() error("simulated failure") end
+    single(); task.step(task.threads[#task.threads])
+    assert(questStatus.text:find("request failed; stopped; 0 sent", 1, true))
+    function remote:FireServer(name) table.insert(calls, name) end
+    all(); all()
+    local replacedFolder = task.threads[#task.threads]
+    assert(task.step(replacedFolder) == 0.5)
+    folder.Name = "OldQuests"
+    player:Add(node("Quests", "Folder"))
+    assert(task.step(replacedFolder) == 1.5)
+    task.step(replacedFolder)
+    assert(questStatus.text:find("quest folder changed; stopped", 1, true))
+end
 print("Roblox mock integration checks passed")

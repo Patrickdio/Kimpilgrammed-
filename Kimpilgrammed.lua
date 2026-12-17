@@ -4019,6 +4019,188 @@ MiscTab:CreateButton({
     end,
 })
 
+-- QuestStart(name) is used by NPC dialogs. Requests are not proof of acceptance.
+do
+    local snapshot = {
+        "A Family Feud",
+        "A Taste For Apple",
+        "Archive Fishing",
+        "Armory Assessment",
+        "Booksmart",
+        "Bounty: Bigfish",
+        "Bounty: Granny",
+        "Bounty: King Sandpod",
+        "Bounty: The Patris",
+        "Chaotic Curiosity",
+        "Clash of Faiths",
+        "Down In Flames",
+        "Eggy Antics",
+        "Elite Operations",
+        "Elite Training",
+        "Eyes That Sea",
+        "Falling Down",
+        "First Impressions",
+        "Fishing For",
+        "Hardy Hardware",
+        "Humble Beginings",
+        "Hunting Hunters",
+        "Innocuous Induction",
+        "Let's Fly",
+        "Lost and Found",
+        "Making A Masterpiece",
+        "Making A Morline",
+        "Mountain Myths",
+        "Mr Smith",
+        "My Archenemy",
+        "Of Slime and Scrap",
+        "One Last Time",
+        "Order Up",
+        "Pictures On My Mind",
+        "Resonant Research",
+        "Road to RockStardom",
+        "Robot Rock",
+        "Scholar of the Serpent",
+        "Seaside Skirmish",
+        "Secrets of Cobalt",
+        "Set Sail",
+        "Sinister Scourge",
+        "Sticky Situation",
+        "Swamp Sojourn",
+        "The Outlaw Torn",
+        "The Sandstone Throne",
+        "Thief Trouble",
+        "Thief World Tour",
+        "To Sling A Shot",
+        "Unconventional Weapons",
+    }
+    local names, known, selection, pending, pendingAt = {}, {}, nil, nil, nil
+    local busy, cancel, refreshVersion = false, false, 0
+    MiscTab:CreateSection("Quest Requests")
+    local status = MiscTab:CreateLabel("Quests: snapshot list; acceptance is server-controlled")
+    local source = MiscTab:CreateLabel("Quest list: reference snapshot")
+    local dropdown
+    local function updateNames(list, origin)
+        names, known = {}, {}
+        for _, name in ipairs(list) do
+            if type(name) == "string" and name ~= "" and not known[name] then
+                known[name] = true
+                table.insert(names, name)
+            end
+        end
+        table.sort(names)
+        selection, pending, pendingAt = nil, nil, nil
+        if dropdown then dropdown:Refresh(#names > 0 and names or {"No quests found"}, true) end
+        source:Set("Quest list: " .. origin .. " (" .. #names .. ")")
+    end
+    updateNames(snapshot, "reference snapshot")
+    dropdown = MiscTab:CreateDropdown({
+        Name = "Quest List",
+        Options = names,
+        CurrentOption = {},
+        Callback = function(option)
+            local name = type(option) == "table" and option[1] or nil
+            selection = known[name] and name or nil
+            pending, pendingAt = nil, nil
+        end,
+    })
+    local function begin(list, remote, folder)
+        busy, cancel, pending, pendingAt = true, false, nil, nil
+        task.spawn(function()
+            local sent, attempted = {}, 0
+            local outcome = "finished"
+            local ok = pcall(function()
+                for _, name in ipairs(list) do
+                    if cancel then outcome = "cancelled"; break end
+                    if LP:FindFirstChild("Quests") ~= folder then outcome = "quest folder changed; stopped"; break end
+                    if GetRemote("QuestStart") ~= remote then outcome = "remote changed; stopped"; break end
+                    if not folder:FindFirstChild(name) then
+                        local fired = pcall(function() remote:FireServer(name) end)
+                        if not fired then outcome = "request failed; stopped"; break end
+                        table.insert(sent, name)
+                        attempted += 1
+                        status:Set("Quests: sent " .. attempted .. "/" .. #list .. "; awaiting replication")
+                        task.wait(0.5)
+                    end
+                end
+                if #sent > 0 and not cancel then task.wait(1.5) end
+                if cancel then outcome = "cancelled" end
+            end)
+            if not ok then outcome = "error; stopped" end
+            local confirmed = 0
+            if LP:FindFirstChild("Quests") == folder then
+                for _, name in ipairs(sent) do if folder:FindFirstChild(name) then confirmed += 1 end end
+            end
+            busy, cancel = false, false
+            status:Set("Quests: " .. outcome .. "; " .. #sent .. " sent, " .. confirmed .. " present, " .. (#sent - confirmed) .. " unconfirmed")
+        end)
+    end
+    local function ready()
+        local folder, remote = LP:FindFirstChild("Quests"), GetRemote("QuestStart")
+        if not folder then status:Set("Quests: player quest folder unavailable"); return nil end
+        if not remote then status:Set("Quests: QuestStart remote unavailable"); return nil end
+        return folder, remote
+    end
+    MiscTab:CreateButton({
+        Name = "Accept Selected Quest",
+        Callback = function()
+            if busy then status:Set("Quests: request in progress"); return end
+            pending, pendingAt = nil, nil
+            if not selection or not known[selection] then status:Set("Quests: select a quest first"); return end
+            local folder, remote = ready()
+            if not folder then return end
+            if folder:FindFirstChild(selection) then status:Set("Quests: already in your quest folder (active or completed)"); return end
+            begin({selection}, remote, folder)
+        end,
+    })
+    MiscTab:CreateButton({
+        Name = "Accept All Quests (Confirm Twice / Cancel)",
+        Callback = function()
+            if busy then cancel = true; status:Set("Quests: cancelling; sent requests cannot be undone"); return end
+            local folder, remote = ready()
+            if not folder then pending, pendingAt = nil, nil; return end
+            if not pending or os.clock() - pendingAt > 30 or pending.folder ~= folder or pending.remote ~= remote then
+                local list = {}
+                for _, name in ipairs(names) do if not folder:FindFirstChild(name) then table.insert(list, name) end end
+                if #list == 0 then status:Set("Quests: all listed quests already present"); pending, pendingAt = nil, nil; return end
+                pending, pendingAt = {list = list, folder = folder, remote = remote}, os.clock()
+                status:Set("Quests: preview " .. #list .. " missing quests; may change progress; press again within 30s")
+                return
+            end
+            begin(pending.list, remote, folder)
+        end,
+    })
+    MiscTab:CreateButton({
+        Name = "Refresh Quest List from Game",
+        Callback = function()
+            if busy then status:Set("Quests: request in progress"); return end
+            refreshVersion += 1
+            local version = refreshVersion
+            pending, pendingAt = nil, nil
+            status:Set("Quests: loading live quest catalogue")
+            task.spawn(function()
+                local module = ReplicatedStorage:FindFirstChild("QuestModule")
+                local ok, result = pcall(function()
+                    if not module or not module:IsA("ModuleScript") then error("missing QuestModule") end
+                    return require(module)
+                end)
+                if version ~= refreshVersion then return end
+                if busy then status:Set("Quests: refresh ignored during request"); return end
+                if not ok or type(result) ~= "table" or type(result.Dictionary) ~= "table" then
+                    status:Set("Quests: live catalogue unavailable; keeping current list")
+                    return
+                end
+                local live = {}
+                for name, definition in pairs(result.Dictionary) do
+                    if type(name) == "string" and type(definition) == "table" then table.insert(live, name) end
+                end
+                if #live == 0 then status:Set("Quests: live catalogue empty; keeping current list"); return end
+                updateNames(live, "live QuestModule")
+                status:Set("Quests: live list loaded; select a quest")
+            end)
+        end,
+    })
+end
+
 -- COOLDOWN REMOVER (Misc)
 MiscTab:CreateSection("Cooldown Remover")
 

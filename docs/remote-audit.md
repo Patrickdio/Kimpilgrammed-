@@ -101,6 +101,6 @@ Equipped accessories, helmets and armor may also contribute skill functions; the
 - `Roll`: normal and dive requests and the separate contextual experimental Morline dash; movement and server results are not guaranteed.
 - `AttackWarning`: receive-only approximate warning display.
 - `SkillKey`: manual aimed skill request to a nearby tagged mob, using an existing in-game slot; not a grant of any skill or accessory.
-- `Bank`: existing deposit and withdrawal controls. Item purchase, sale, reforge, quest, data and reset remotes can have persistent or destructive effects and are not mass-fired by this audit.
+- `Bank`: existing deposit and withdrawal controls. Item purchase, sale, reforge, data and reset remotes can have persistent or destructive effects and are not mass-fired by this audit. The separate Quest Requests UI uses the observed `QuestStart(name)` pattern and offers a paced, explicitly confirmed bulk request; server eligibility and consequences are not established by the snapshot.
 
 Other remotes are not automatically activated based on their names. For example, `PlrTouche` is used for projectile collision reporting; the reference does not establish that it is a general-purpose damage remote.

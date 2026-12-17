@@ -27,6 +27,14 @@ Use **Copy Face Only (Confirm Twice)** to preview and request just the selected 
 
 The snapshot's Kai Guy shirt and pants match **Martial Kai Gi**, its head mesh matches **Martial Headband**, its scarf mesh matches **Winter Scarf**, and its face texture matches **Hey**. Ownership and exact visual equivalence are not established by these shared assets. **Open Capillus Stylist** opens the game's character customization UI for manual changes when available.
 
+## Quest requests
+
+In Misc → **Quest Requests**, pick a quest from **Quest List** and press **Accept Selected Quest**. The list starts with 50 names from the supplied QuestModule snapshot, including four generated bounty names. **Refresh Quest List from Game** replaces it with names from the live `ReplicatedStorage.QuestModule.Dictionary` when the module can be loaded; otherwise the current list remains. The list is a catalogue, not a verified list of quests you currently qualify for.
+
+**Accept All Quests (Confirm Twice / Cancel)** previews the number of listed quests not already in your `Quests` folder. Press it again within 30 seconds to request each still-missing quest, paced at 0.5 seconds. Press it during the batch to cancel future requests; already sent requests cannot be undone. The helper skips quest entries already present, including completed ones. It stops if the quest folder or remote changes. The status reports sent requests and entries observed in your replicated quest folder, not guaranteed server approval; delayed entries may appear after the final count.
+
+These controls send the `QuestStart` name argument used by NPC dialogs. They do not bypass server checks or prove eligibility: prerequisites, distance, quest limits, exclusive story choices, repeatable quest rules and current game changes may cause rejections or unexpected progression. **Bulk requests can permanently affect story or quest progress; review the list before confirming.** The controls do not complete or update objectives and have not been tested in-game.
+
 ## Agility and Jumps
 
 In Misc, turn on **Keep Agility and Jumps at 99** under Armor Stats Editor. It checks `Player.ArmorStats.Agility` and `Jumps` every 0.1 seconds and sets each available numeric value to 99 on your client. Missing or replaced fields are retried; the status label reports missing fields or failed writes. Turning it off stops the loop but does not restore the earlier values; they remain locally until the game changes them.
