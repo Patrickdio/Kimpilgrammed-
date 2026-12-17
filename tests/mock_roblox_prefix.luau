@@ -1,5 +1,6 @@
 -- Test-only minimal Roblox and Rayfield doubles; background tasks are not run.
 local controls = {}
+local sections = {}
 local labels = {}
 local function warn(...) end
 local os = table.clone(os)
@@ -74,7 +75,6 @@ local function node(name, className)
     end
     function self:IsA(class)
         return self.ClassName == class or (class == "BasePart" and self.ClassName == "Part")
-            or (class == "GuiButton" and (self.ClassName == "TextButton" or self.ClassName == "ImageButton"))
             or (class == "ValueBase" and (self.ClassName == "IntValue" or self.ClassName == "NumberValue" or self.ClassName == "StringValue" or self.ClassName == "BoolValue" or self.ClassName == "Color3Value"))
     end
     function self:IsDescendantOf(ancestor)
@@ -153,7 +153,7 @@ local CFrame = {
     Angles = function(x, y, z) return setmetatable({x = x, y = y, z = z}, cfMeta) end,
 }
 local TweenInfo = {new = function(duration) return {duration = duration} end}
-local Enum = {HumanoidDisplayDistanceType = {None = "None"}, AnimationPriority = {Action = "Action"}, Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}, HumanoidRigType = {R6 = "R6", R15 = "R15"}, UserInputState = {Begin = "Begin", End = "End"}}
+local Enum = {HumanoidDisplayDistanceType = {None = "None"}, AnimationPriority = {Action = "Action"}, Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}, HumanoidRigType = {R6 = "R6", R15 = "R15"}}
 local task = {threads = {}, delayed = {}}
 function task.delay(seconds, fn) table.insert(task.delayed, fn) end
 function task.spawn(fn)
@@ -173,7 +173,7 @@ function RayfieldMock:CreateWindow()
     local window = {}
     function window:CreateTab()
         local tab = {}
-        function tab:CreateSection() end
+        function tab:CreateSection(name) sections[name] = true end
         function tab:CreateLabel(text)
             local label = {text = text}
             labels[text] = label
