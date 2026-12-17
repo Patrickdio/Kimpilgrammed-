@@ -1245,4 +1245,92 @@ do
     task.step(replacedFolder)
     assert(questStatus.text:find("quest folder changed; stopped", 1, true))
 end
+do
+    local ui = {InputBegan = event()}
+    services.UserInputService = ui
+    local modules = storage:Add(node("Modules", "Folder"))
+    local settings = modules:Add(node("SettingsModule", "ModuleScript"))
+    settings.mockModule = {CheckInputForKey = function(input, key) return key == "Technique" and input.code == "technique" end}
+    local helper = storage:Add(node("PlayerHelper", "ModuleScript"))
+    local technique = "Cuckoo Rush"
+    helper.mockModule = {GetTechniqueForPlayer = function() return technique end}
+    local char = node("KnifeCharacter", "Model")
+    local hum = char:Add(node("Humanoid", "Humanoid")); hum.Health = 100
+    local knife = char:Add(node("Kitchen Knife", "Tool"))
+    local slash = knife:Add(node("Slash", "RemoteEvent"))
+    local bindable = knife:Add(node("HeavyEvent", "BindableEvent")); bindable.Event = event()
+    local stats = player:Add(node("PlayerStats", "Folder"))
+    local mana = stats:Add(node("Mana", "NumberValue")); mana.Value = 100
+    player.Character = char
+    local calls = {}
+    function slash:FireServer(code) table.insert(calls, code) end
+    local toggle = controls["Kitchen Knife Secret Loop (Experimental)"].config.Callback
+    local button = controls["Start / Stop Kitchen Knife Loop"].config.Callback
+    local label = labels["Kitchen Knife loop: off"]
+    toggle(true)
+    local monitor = task.threads[#task.threads]
+    assert(task.step(monitor) == 0.25)
+    local before = #task.threads
+    ui.InputBegan:Fire({code = "technique"}, true)
+    assert(#task.threads == before, "processed inputs must not start the loop")
+    ui.InputBegan:Fire({code = "technique"}, false)
+    local worker = task.threads[#task.threads]
+    assert(task.step(worker) == 0.3 and #calls == 0)
+    assert(task.step(worker) == 0.12 and calls[1] == 1)
+    assert(near(task.step(worker), 0.63) and calls[2] == 3)
+    assert(task.step(worker) == 0.12 and calls[3] == 1)
+    ui.InputBegan:Fire({code = "technique"}, false)
+    task.step(worker)
+    assert(#calls == 3 and label.text:find("stopped", 1, true), "stop must cancel pending technique")
+    bindable.Event:Fire(2, true)
+    assert(#task.threads == before + 1, "release must not start loop")
+    bindable.Event:Fire(2)
+    local mobileWorker = task.threads[#task.threads]
+    assert(task.step(mobileWorker) == 0.3)
+    assert(task.step(mobileWorker) == 0.12 and calls[#calls] == 1)
+    mana.Value = 5
+    task.step(mobileWorker)
+    assert(calls[#calls] == 1 and label.text:find("less than 10 mana", 1, true))
+    mana.Value = 100
+    technique = "Different Technique"
+    button()
+    assert(label.text:find("select Cuckoo Rush", 1, true))
+    technique = "Cuckoo Rush"
+    button()
+    local stale = task.threads[#task.threads]
+    assert(task.step(stale) == 0.3)
+    knife.Parent = nil
+    task.step(stale)
+    assert(label.text:find("equip Kitchen Knife", 1, true))
+    knife.Parent = char
+    button()
+    local disabled = task.threads[#task.threads]
+    assert(task.step(disabled) == 0.3)
+    toggle(false)
+    task.step(disabled)
+    local count = #calls
+    ui.InputBegan:Fire({code = "technique"}, false)
+    bindable.Event:Fire(2)
+    assert(#calls == count and label.text == "Kitchen Knife loop: off")
+    task.step(monitor)
+    toggle(true)
+    local secondMonitor = task.threads[#task.threads]
+    assert(task.step(secondMonitor) == 0.25)
+    controls["Knife Loop Cycle Seconds"].config.Callback("3")
+    assert(label.text:find("cycle must", 1, true))
+    controls["Knife Loop Cycle Seconds"].config.Callback("1")
+    button()
+    local replacedRemote = task.threads[#task.threads]
+    assert(task.step(replacedRemote) == 0.3)
+    assert(task.step(replacedRemote) == 0.12)
+    slash.Name = "OldSlash"
+    knife:Add(node("Slash", "RemoteEvent"))
+    task.step(replacedRemote)
+    assert(label.text:find("remote changed", 1, true))
+    toggle(false); task.step(secondMonitor)
+    helper.mockModule = nil
+    toggle(true); task.step(task.threads[#task.threads])
+    assert(label.text:find("technique info unavailable", 1, true))
+    toggle(false)
+end
 print("Roblox mock integration checks passed")

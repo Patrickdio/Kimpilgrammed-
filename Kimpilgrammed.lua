@@ -2597,6 +2597,141 @@ do
     })
 end
 
+-- Kitchen Knife's documented lightspeed follow-up uses basic swing then technique.
+-- Server-side weapon code and exact timing are not present in the snapshot.
+do
+    MainTab:CreateSection("Kitchen Knife (Experimental)")
+    local enabled, running, generation = false, false, 0
+    local inputConnection, heavyConnection, hookedTool, hookedEvent
+    local settings, playerHelper, monitorGeneration = nil, nil, 0
+    local interval, gap = 0.75, 0.12
+    local status = MainTab:CreateLabel("Kitchen Knife loop: off")
+    local function report(text) status:Set("Kitchen Knife loop: " .. text) end
+    local function disconnect(connection) if connection then connection:Disconnect() end end
+    local function stop(reason)
+        generation += 1
+        running = false
+        report(reason)
+    end
+    local function context()
+        local character = LP.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local tool = character and character:FindFirstChild("Kitchen Knife")
+        if not humanoid or humanoid.Health <= 0 then return nil, "character unavailable" end
+        if not tool or not tool:IsA("Tool") or tool.Parent ~= character then return nil, "equip Kitchen Knife" end
+        local remote = tool:FindFirstChild("Slash")
+        if not remote or not remote:IsA("RemoteEvent") then return nil, "weapon remote unavailable" end
+        if not playerHelper or type(playerHelper.GetTechniqueForPlayer) ~= "function" then return nil, "technique info unavailable; re-enable" end
+        local ok, technique = pcall(playerHelper.GetTechniqueForPlayer, LP, tool)
+        if not ok or technique ~= "Cuckoo Rush" then return nil, "select Cuckoo Rush on Kitchen Knife" end
+        local stats = LP:FindFirstChild("PlayerStats")
+        local mana = stats and stats:FindFirstChild("Mana")
+        if not mana or not (mana:IsA("NumberValue") or mana:IsA("IntValue")) then return nil, "mana unavailable" end
+        if mana.Value < 10 then return nil, "less than 10 mana; stopped" end
+        return {character = character, tool = tool, remote = remote}
+    end
+    local function toggleLoop()
+        if not enabled then report("enable the helper first"); return end
+        if running then stop("stopped; waiting for technique"); return end
+        local original, reason = context()
+        if not original then report(reason); return end
+        generation += 1
+        local token = generation
+        running = true
+        report("requesting swing + technique; result unconfirmed")
+        task.spawn(function()
+            -- The physical key/button still sends its ordinary technique request.
+            -- Give that request time before beginning the experimental sequence.
+            task.wait(0.3)
+            while enabled and running and token == generation do
+                local current, why = context()
+                if not current or current.character ~= original.character or current.tool ~= original.tool or current.remote ~= original.remote then
+                    if token == generation then stop(why or "weapon or remote changed; stopped") end
+                    return
+                end
+                if not pcall(function() original.remote:FireServer(1) end) then stop("basic request failed"); return end
+                task.wait(gap)
+                if not enabled or not running or token ~= generation then return end
+                current, why = context()
+                if not current or current.character ~= original.character or current.tool ~= original.tool or current.remote ~= original.remote then
+                    if token == generation then stop(why or "weapon or remote changed; stopped") end
+                    return
+                end
+                if not pcall(function() original.remote:FireServer(3) end) then stop("technique request failed"); return end
+                task.wait(math.max(0.1, interval - gap))
+            end
+        end)
+    end
+    MainTab:CreateToggle({
+        Name = "Kitchen Knife Secret Loop (Experimental)",
+        CurrentValue = false,
+        Flag = "KitchenKnifeSecretLoop",
+        Callback = function(value)
+            enabled = value
+            monitorGeneration += 1
+            local monitor = monitorGeneration
+            disconnect(inputConnection); inputConnection = nil
+            disconnect(heavyConnection); heavyConnection = nil
+            hookedTool, hookedEvent = nil, nil
+            settings, playerHelper = nil, nil
+            stop(value and "loading controls" or "off")
+            if not value then return end
+            task.spawn(function()
+                local modules = ReplicatedStorage:FindFirstChild("Modules")
+                local settingsModule = modules and modules:FindFirstChild("SettingsModule")
+                local helperModule = ReplicatedStorage:FindFirstChild("PlayerHelper")
+                local settingsOk, settingsValue = pcall(function() return require(settingsModule) end)
+                local helperOk, helperValue = pcall(function() return require(helperModule) end)
+                if not enabled or monitor ~= monitorGeneration then return end
+                settings = settingsOk and type(settingsValue) == "table" and settingsValue or nil
+                playerHelper = helperOk and type(helperValue) == "table" and helperValue or nil
+                if not playerHelper or type(playerHelper.GetTechniqueForPlayer) ~= "function" then
+                    report("technique info unavailable; re-enable")
+                    return
+                end
+                local inputOk, inputService = pcall(function() return game:GetService("UserInputService") end)
+                if inputOk and inputService and inputService.InputBegan and settings and type(settings.CheckInputForKey) == "function" then
+                    inputConnection = inputService.InputBegan:Connect(function(input, processed)
+                        if processed or not enabled then return end
+                        local ok, matches = pcall(settings.CheckInputForKey, input, "Technique")
+                        if ok and matches then toggleLoop() end
+                    end)
+                end
+                report(inputConnection and "armed; press technique or use Start / Stop button" or "armed; key detection unavailable; use Start / Stop button")
+                while enabled and monitor == monitorGeneration do
+                    local character = LP.Character
+                    local tool = character and character:FindFirstChild("Kitchen Knife")
+                    local heavy = tool and tool:IsA("Tool") and tool:FindFirstChild("HeavyEvent")
+                    if heavy ~= hookedEvent or tool ~= hookedTool then
+                        disconnect(heavyConnection); heavyConnection = nil
+                        hookedTool, hookedEvent = tool, heavy
+                        if heavy and heavy:IsA("BindableEvent") then
+                            heavyConnection = heavy.Event:Connect(function(which, released)
+                                if enabled and LP.Character == character and tool.Parent == character
+                                    and tool:FindFirstChild("HeavyEvent") == heavy and which == 2 and not released then toggleLoop() end
+                            end)
+                        end
+                    end
+                    task.wait(0.25)
+                end
+            end)
+        end,
+    })
+    MainTab:CreateButton({Name = "Start / Stop Kitchen Knife Loop", Callback = toggleLoop})
+    MainTab:CreateInput({
+        Name = "Knife Loop Cycle Seconds",
+        PlaceholderText = "0.2 to 2 (default 0.75)",
+        RemoveTextAfterFocusLost = false,
+        Callback = function(text)
+            local value = tonumber(text)
+            if value and value == value and value >= 0.2 and value <= 2 then
+                interval = value
+                report("cycle set to " .. value .. "s")
+            else report("cycle must be 0.2–2 seconds") end
+        end,
+    })
+end
+
 -- ROLL REMOTE LOOP
 -- These are the two payloads observed in the supplied ControlScript. Dive is
 -- normally used in the air; server validation and i-frame coverage are unknown.
