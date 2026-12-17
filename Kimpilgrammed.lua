@@ -2601,13 +2601,19 @@ end
 -- Server-side weapon code and exact timing are not present in the snapshot.
 do
     MainTab:CreateSection("Kitchen Knife (Experimental)")
-    local enabled, running, generation = false, false, 0
+    local enabled, running, generation, monitorGeneration = false, false, 0, 0
     local inputConnection, heavyConnection, hookedTool, hookedEvent
-    local settings, playerHelper, monitorGeneration = nil, nil, 0
-    local interval, gap = 0.75, 0.12
+    local guiConnections, playerHelper = {}, nil
+    local interval, gap, lastTrigger = 0.75, 0.12, nil
     local status = MainTab:CreateLabel("Kitchen Knife loop: off")
     local function report(text) status:Set("Kitchen Knife loop: " .. text) end
     local function disconnect(connection) if connection then connection:Disconnect() end end
+    local function clearGui()
+        for _, connections in pairs(guiConnections) do
+            for _, connection in ipairs(connections) do disconnect(connection) end
+        end
+        guiConnections = {}
+    end
     local function stop(reason)
         generation += 1
         running = false
@@ -2620,28 +2626,36 @@ do
         if not humanoid or humanoid.Health <= 0 then return nil, "character unavailable" end
         if not tool or not tool:IsA("Tool") or tool.Parent ~= character then return nil, "equip Kitchen Knife" end
         local remote = tool:FindFirstChild("Slash")
-        if not remote or not remote:IsA("RemoteEvent") then return nil, "weapon remote unavailable" end
-        if not playerHelper or type(playerHelper.GetTechniqueForPlayer) ~= "function" then return nil, "technique info unavailable; re-enable" end
-        local ok, technique = pcall(playerHelper.GetTechniqueForPlayer, LP, tool)
-        if not ok or technique ~= "Cuckoo Rush" then return nil, "select Cuckoo Rush on Kitchen Knife" end
+        if not remote or not remote:IsA("RemoteEvent") then return nil, "weapon Slash remote unavailable" end
+        local technique
+        if playerHelper and type(playerHelper.GetTechniqueForPlayer) == "function" then
+            local ok, result = pcall(playerHelper.GetTechniqueForPlayer, LP, tool)
+            if ok and type(result) == "string" and result ~= "" then technique = result end
+        end
+        -- The snapshot's knife forces Cuckoo Rush. Its attribute also works if
+        -- the optional live PlayerHelper cannot be required by the executor.
+        if not technique and tool:GetAttribute("ForcedTechnique") then technique = tool:GetAttribute("Technique") end
+        if type(technique) == "string" and technique ~= "" and technique ~= "Cuckoo Rush" then
+            return nil, "active technique is " .. technique .. ", not Cuckoo Rush"
+        end
         local stats = LP:FindFirstChild("PlayerStats")
         local mana = stats and stats:FindFirstChild("Mana")
-        if not mana or not (mana:IsA("NumberValue") or mana:IsA("IntValue")) then return nil, "mana unavailable" end
-        if mana.Value < 10 then return nil, "less than 10 mana; stopped" end
-        return {character = character, tool = tool, remote = remote}
+        if mana and (mana:IsA("NumberValue") or mana:IsA("IntValue")) and mana.Value < 10 then
+            return nil, "less than 10 mana; stopped"
+        end
+        return {character = character, tool = tool, remote = remote, techniqueKnown = technique == "Cuckoo Rush"}
     end
     local function toggleLoop()
         if not enabled then report("enable the helper first"); return end
-        if running then stop("stopped; waiting for technique"); return end
+        if running then stop("stopped; press technique to restart"); return end
         local original, reason = context()
         if not original then report(reason); return end
         generation += 1
-        local token = generation
+        local token, sentSwings, sentTechniques = generation, 0, 0
         running = true
-        report("requesting swing + technique; result unconfirmed")
+        report("starting; " .. (original.techniqueKnown and "Cuckoo Rush" or "technique unverified"))
         task.spawn(function()
-            -- The physical key/button still sends its ordinary technique request.
-            -- Give that request time before beginning the experimental sequence.
+            -- A real technique tap also invokes the game's own technique.
             task.wait(0.3)
             while enabled and running and token == generation do
                 local current, why = context()
@@ -2650,6 +2664,8 @@ do
                     return
                 end
                 if not pcall(function() original.remote:FireServer(1) end) then stop("basic request failed"); return end
+                sentSwings += 1
+                report("sent " .. sentSwings .. " swing / " .. sentTechniques .. " technique requests (unconfirmed)")
                 task.wait(gap)
                 if not enabled or not running or token ~= generation then return end
                 current, why = context()
@@ -2658,9 +2674,34 @@ do
                     return
                 end
                 if not pcall(function() original.remote:FireServer(3) end) then stop("technique request failed"); return end
+                sentTechniques += 1
+                report("sent " .. sentSwings .. " swing / " .. sentTechniques .. " technique requests (unconfirmed)")
                 task.wait(math.max(0.1, interval - gap))
             end
         end)
+    end
+    -- A mobile tap may fire both the GUI signal and HeavyEvent; treat those
+    -- callbacks as one press rather than starting and immediately stopping.
+    local function onTechniquePress()
+        local now = os.clock()
+        if lastTrigger and now - lastTrigger < 0.2 then return end
+        lastTrigger = now
+        toggleLoop()
+    end
+    local function watchButton(button, isMobile)
+        if guiConnections[button] then return end
+        local connections = {}
+        local function pressed()
+            if not enabled then return end
+            local nameLabel = not isMobile and button:FindFirstChild("Skill")
+            local text = isMobile and button.Text or (nameLabel and nameLabel.Text)
+            if type(text) == "string" and (text == "Cuckoo Rush" or text == "Cuckoo Rush - Hold") then onTechniquePress() end
+        end
+        table.insert(connections, button.InputBegan:Connect(function(input)
+            if input.UserInputState == Enum.UserInputState.Begin then pressed() end
+        end))
+        if isMobile then table.insert(connections, button.MouseButton1Down:Connect(pressed)) end
+        guiConnections[button] = connections
     end
     MainTab:CreateToggle({
         Name = "Kitchen Knife Secret Loop (Experimental)",
@@ -2672,32 +2713,32 @@ do
             local monitor = monitorGeneration
             disconnect(inputConnection); inputConnection = nil
             disconnect(heavyConnection); heavyConnection = nil
-            hookedTool, hookedEvent = nil, nil
-            settings, playerHelper = nil, nil
-            stop(value and "loading controls" or "off")
+            clearGui()
+            hookedTool, hookedEvent, playerHelper, lastTrigger = nil, nil, nil, nil
+            stop(value and "armed; tap Cuckoo Rush or Start / Stop" or "off")
             if not value then return end
+            -- Module loading is optional and separate: it must not block mobile
+            -- detection or the manual start button if a live module is missing.
+            task.spawn(function()
+                local helperModule = ReplicatedStorage:FindFirstChild("PlayerHelper")
+                local ok, helper = pcall(function() return require(helperModule) end)
+                if enabled and monitor == monitorGeneration and ok and type(helper) == "table" then playerHelper = helper end
+            end)
             task.spawn(function()
                 local modules = ReplicatedStorage:FindFirstChild("Modules")
                 local settingsModule = modules and modules:FindFirstChild("SettingsModule")
-                local helperModule = ReplicatedStorage:FindFirstChild("PlayerHelper")
-                local settingsOk, settingsValue = pcall(function() return require(settingsModule) end)
-                local helperOk, helperValue = pcall(function() return require(helperModule) end)
-                if not enabled or monitor ~= monitorGeneration then return end
-                settings = settingsOk and type(settingsValue) == "table" and settingsValue or nil
-                playerHelper = helperOk and type(helperValue) == "table" and helperValue or nil
-                if not playerHelper or type(playerHelper.GetTechniqueForPlayer) ~= "function" then
-                    report("technique info unavailable; re-enable")
-                    return
-                end
+                local ok, settings = pcall(function() return require(settingsModule) end)
+                if not enabled or monitor ~= monitorGeneration or not ok or type(settings) ~= "table" or type(settings.CheckInputForKey) ~= "function" then return end
                 local inputOk, inputService = pcall(function() return game:GetService("UserInputService") end)
-                if inputOk and inputService and inputService.InputBegan and settings and type(settings.CheckInputForKey) == "function" then
+                if inputOk and inputService and inputService.InputBegan then
                     inputConnection = inputService.InputBegan:Connect(function(input, processed)
                         if processed or not enabled then return end
-                        local ok, matches = pcall(settings.CheckInputForKey, input, "Technique")
-                        if ok and matches then toggleLoop() end
+                        local matched, result = pcall(settings.CheckInputForKey, input, "Technique")
+                        if matched and result then onTechniquePress() end
                     end)
                 end
-                report(inputConnection and "armed; press technique or use Start / Stop button" or "armed; key detection unavailable; use Start / Stop button")
+            end)
+            task.spawn(function()
                 while enabled and monitor == monitorGeneration do
                     local character = LP.Character
                     local tool = character and character:FindFirstChild("Kitchen Knife")
@@ -2708,11 +2749,30 @@ do
                         if heavy and heavy:IsA("BindableEvent") then
                             heavyConnection = heavy.Event:Connect(function(which, released)
                                 if enabled and LP.Character == character and tool.Parent == character
-                                    and tool:FindFirstChild("HeavyEvent") == heavy and which == 2 and not released then toggleLoop() end
+                                    and tool:FindFirstChild("HeavyEvent") == heavy and which == 2 and not released then onTechniquePress() end
                             end)
                         end
                     end
-                    task.wait(0.25)
+                    local playerGui = LP:FindFirstChild("PlayerGui")
+                    local screen = playerGui and playerGui:FindFirstChild("ScreenGui")
+                    local mobile = screen and screen:FindFirstChild("MobileControls")
+                    local main = mobile and mobile:FindFirstChild("Main")
+                    local mobileButton = main and main:FindFirstChild("Technique")
+                    local prompts = screen and screen:FindFirstChild("SkillsPrompt")
+                    local wanted = {}
+                    if mobileButton and mobileButton:IsA("GuiButton") then wanted[mobileButton] = true; watchButton(mobileButton, true) end
+                    if prompts then
+                        for _, button in ipairs(prompts:GetChildren()) do
+                            if button:IsA("GuiButton") then wanted[button] = true; watchButton(button, false) end
+                        end
+                    end
+                    for button, connections in pairs(guiConnections) do
+                        if not wanted[button] then
+                            for _, connection in ipairs(connections) do disconnect(connection) end
+                            guiConnections[button] = nil
+                        end
+                    end
+                    task.wait(0.2)
                 end
             end)
         end,
@@ -2724,10 +2784,18 @@ do
         RemoveTextAfterFocusLost = false,
         Callback = function(text)
             local value = tonumber(text)
-            if value and value == value and value >= 0.2 and value <= 2 then
-                interval = value
-                report("cycle set to " .. value .. "s")
+            if value and value == value and value >= 0.2 and value <= 2 then interval = value; report("cycle set to " .. value .. "s")
             else report("cycle must be 0.2–2 seconds") end
+        end,
+    })
+    MainTab:CreateInput({
+        Name = "Knife Swing to Technique Delay",
+        PlaceholderText = "0.05 to 0.5 (default 0.12)",
+        RemoveTextAfterFocusLost = false,
+        Callback = function(text)
+            local value = tonumber(text)
+            if value and value == value and value >= 0.05 and value <= 0.5 then gap = value; report("swing delay set to " .. value .. "s")
+            else report("swing delay must be 0.05–0.5 seconds") end
         end,
     })
 end

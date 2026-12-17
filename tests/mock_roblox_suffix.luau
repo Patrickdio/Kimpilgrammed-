@@ -1257,6 +1257,7 @@ do
     local char = node("KnifeCharacter", "Model")
     local hum = char:Add(node("Humanoid", "Humanoid")); hum.Health = 100
     local knife = char:Add(node("Kitchen Knife", "Tool"))
+    knife:SetAttribute("ForcedTechnique", true); knife:SetAttribute("Technique", "Cuckoo Rush")
     local slash = knife:Add(node("Slash", "RemoteEvent"))
     local bindable = knife:Add(node("HeavyEvent", "BindableEvent")); bindable.Event = event()
     local stats = player:Add(node("PlayerStats", "Folder"))
@@ -1267,24 +1268,52 @@ do
     local toggle = controls["Kitchen Knife Secret Loop (Experimental)"].config.Callback
     local button = controls["Start / Stop Kitchen Knife Loop"].config.Callback
     local label = labels["Kitchen Knife loop: off"]
+    local screen = player:FindFirstChild("PlayerGui"):FindFirstChild("ScreenGui")
+    local prompts = screen:Add(node("SkillsPrompt", "Frame"))
+    local promptButton = prompts:Add(node("SkillExample", "TextButton"))
+    promptButton.InputBegan = event()
+    local skill = promptButton:Add(node("Skill", "TextLabel")); skill.Text = "Cuckoo Rush"
+    local mobile = screen:Add(node("MobileControls", "Frame"))
+    local main = mobile:Add(node("Main", "Frame"))
+    local mobileButton = main:Add(node("Technique", "TextButton"))
+    mobileButton.Text = "Cuckoo Rush"; mobileButton.InputBegan = event(); mobileButton.MouseButton1Down = event()
     toggle(true)
-    local monitor = task.threads[#task.threads]
-    assert(task.step(monitor) == 0.25)
+    local loadHelper, loadSettings, monitor = task.threads[#task.threads-2], task.threads[#task.threads-1], task.threads[#task.threads]
+    -- Manual start is independent of optional module loading.
+    button(); local immediate = task.threads[#task.threads]
+    assert(task.step(immediate) == 0.3)
+    button(); task.step(immediate)
+    assert(#calls == 0, "manual stop must cancel a pending request")
+    task.step(loadHelper); task.step(loadSettings)
+    assert(task.step(monitor) == 0.2)
     local before = #task.threads
     ui.InputBegan:Fire({code = "technique"}, true)
     assert(#task.threads == before, "processed inputs must not start the loop")
-    ui.InputBegan:Fire({code = "technique"}, false)
+    skill.Text = "Other Skill"
+    promptButton.InputBegan:Fire({UserInputState = Enum.UserInputState.Begin})
+    assert(#task.threads == before, "unrelated mobile skills must not start loop")
+    skill.Text = "Cuckoo Rush"
+    -- Skill prompt and HeavyEvent fire for the same touch: only one start.
+    promptButton.InputBegan:Fire({UserInputState = Enum.UserInputState.Begin})
+    bindable.Event:Fire(2)
+    assert(#task.threads == before + 1, "the GUI and HeavyEvent must not toggle twice")
     local worker = task.threads[#task.threads]
     assert(task.step(worker) == 0.3 and #calls == 0)
     assert(task.step(worker) == 0.12 and calls[1] == 1)
+    assert(label.text:find("1 swing / 0 technique", 1, true))
     assert(near(task.step(worker), 0.63) and calls[2] == 3)
+    assert(label.text:find("1 swing / 1 technique", 1, true))
     assert(task.step(worker) == 0.12 and calls[3] == 1)
-    ui.InputBegan:Fire({code = "technique"}, false)
+    mockClock += 1
+    promptButton.InputBegan:Fire({UserInputState = Enum.UserInputState.Begin})
     task.step(worker)
     assert(#calls == 3 and label.text:find("stopped", 1, true), "stop must cancel pending technique")
-    bindable.Event:Fire(2, true)
-    assert(#task.threads == before + 1, "release must not start loop")
-    bindable.Event:Fire(2)
+    -- Mobile main button works even when the tool has no HeavyEvent.
+    bindable.Name = "OldHeavyEvent"
+    task.step(monitor)
+    mockClock += 1
+    mobileButton.InputBegan:Fire({UserInputState = Enum.UserInputState.Begin})
+    mobileButton.MouseButton1Down:Fire()
     local mobileWorker = task.threads[#task.threads]
     assert(task.step(mobileWorker) == 0.3)
     assert(task.step(mobileWorker) == 0.12 and calls[#calls] == 1)
@@ -1294,7 +1323,7 @@ do
     mana.Value = 100
     technique = "Different Technique"
     button()
-    assert(label.text:find("select Cuckoo Rush", 1, true))
+    assert(label.text:find("not Cuckoo Rush", 1, true))
     technique = "Cuckoo Rush"
     button()
     local stale = task.threads[#task.threads]
@@ -1309,28 +1338,29 @@ do
     toggle(false)
     task.step(disabled)
     local count = #calls
+    mockClock += 1
     ui.InputBegan:Fire({code = "technique"}, false)
-    bindable.Event:Fire(2)
+    promptButton.InputBegan:Fire({UserInputState = Enum.UserInputState.Begin})
+    mobileButton.MouseButton1Down:Fire()
     assert(#calls == count and label.text == "Kitchen Knife loop: off")
     task.step(monitor)
+    -- Missing helper/settings/mana must not block a manual request.
+    helper.mockModule = nil; settings.mockModule = nil; mana.Name = "OldMana"
     toggle(true)
     local secondMonitor = task.threads[#task.threads]
-    assert(task.step(secondMonitor) == 0.25)
+    task.step(task.threads[#task.threads-2]); task.step(task.threads[#task.threads-1]); task.step(secondMonitor)
     controls["Knife Loop Cycle Seconds"].config.Callback("3")
     assert(label.text:find("cycle must", 1, true))
-    controls["Knife Loop Cycle Seconds"].config.Callback("1")
+    controls["Knife Swing to Technique Delay"].config.Callback("0.2")
     button()
     local replacedRemote = task.threads[#task.threads]
     assert(task.step(replacedRemote) == 0.3)
-    assert(task.step(replacedRemote) == 0.12)
+    assert(task.step(replacedRemote) == 0.2 and calls[#calls] == 1)
+    assert(near(task.step(replacedRemote), 0.55) and calls[#calls] == 3, "missing optional state must not block technique")
     slash.Name = "OldSlash"
     knife:Add(node("Slash", "RemoteEvent"))
     task.step(replacedRemote)
     assert(label.text:find("remote changed", 1, true))
     toggle(false); task.step(secondMonitor)
-    helper.mockModule = nil
-    toggle(true); task.step(task.threads[#task.threads])
-    assert(label.text:find("technique info unavailable", 1, true))
-    toggle(false)
 end
 print("Roblox mock integration checks passed")
