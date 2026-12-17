@@ -37,6 +37,12 @@ In Misc → **Quest Requests**, pick a quest from **Quest List** and press **Acc
 
 These controls send the `QuestStart` name argument used by NPC dialogs. They do not bypass server checks or prove eligibility: prerequisites, distance, quest limits, exclusive story choices, repeatable quest rules and current game changes may cause rejections or unexpected progression. **Bulk requests can permanently affect story or quest progress; review the list before confirming.** The controls do not complete or update objectives and have not been tested in-game.
 
+## Soaked water request (experimental)
+
+In Misc, **Keep Soaked (Experimental)** is off by default. While enabled, it sends the live `DrinkUp` remote every two seconds when the character is alive. The supplied game client sends this request once when entering water; it also changes its own swimming state separately. The helper does not create a fake status, change swimming state, or teleport into water. It reports requests sent and whether a `Soaked` status is visible in the player's live Statuses folder. A visible status might have another source, and sending a request does not prove the server accepted it.
+
+The server handler is absent from the supplied reference, so whether `DrinkUp` applies or refreshes Soaked while out of water, whether it validates water, and any side effects are unknown. It could cause unwanted effects, including damage; it does not guarantee protection from drowning. The request is unreliable and may be lost. Turn the toggle off to stop future requests; an effect already applied may remain until the game removes it. This is untested in-game.
+
 ## Agility and Jumps
 
 In Misc, turn on **Keep Agility and Jumps at 99** under Armor Stats Editor. It checks `Player.ArmorStats.Agility` and `Jumps` every 0.1 seconds and sets each available numeric value to 99 on your client. Missing or replaced fields are retried; the status label reports missing fields or failed writes. Turning it off stops the loop but does not restore the earlier values; they remain locally until the game changes them.

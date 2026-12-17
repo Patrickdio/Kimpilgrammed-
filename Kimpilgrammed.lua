@@ -4087,6 +4087,53 @@ MiscTab:CreateButton({
     end,
 })
 
+-- EXPERIMENTAL WATER REQUEST: server behavior is unknown.
+do
+    local enabled, generation = false, 0
+    local status = MiscTab:CreateLabel("Soaked request: off")
+    local lastStatus
+    local function setStatus(text)
+        if text ~= lastStatus then lastStatus = text; status:Set(text) end
+    end
+    MiscTab:CreateSection("Soaked (Experimental)")
+    MiscTab:CreateToggle({
+        Name = "Keep Soaked (Experimental)",
+        CurrentValue = false,
+        Flag = "KeepSoakedExperimental",
+        Callback = function(value)
+            enabled = value == true
+            generation += 1
+            local token = generation
+            if not enabled then
+                setStatus("Soaked request: off; existing status may remain")
+                return
+            end
+            Rayfield:Notify({Title = "Soaked experiment", Content = "Water requests are unverified; stop if you notice unwanted effects.", Duration = 6})
+            task.spawn(function()
+                local sent = 0
+                while enabled and generation == token do
+                    local char = LP.Character
+                    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+                    local remote = GetRemote("DrinkUp")
+                    if not humanoid or humanoid.Health <= 0 then
+                        setStatus("Soaked request: waiting for living character | sent: " .. sent)
+                    elseif not remote then
+                        setStatus("Soaked request: DrinkUp unavailable | sent: " .. sent)
+                    else
+                        local ok = pcall(function() remote:FireServer() end)
+                        if ok then sent += 1 end
+                        local statuses = LP:FindFirstChild("Statuses")
+                        local soaked = statuses and statuses:FindFirstChild("Soaked")
+                        local observed = soaked and "Soaked visible" or "Soaked not visible"
+                        setStatus("Soaked request: " .. (ok and "sent" or "failed") .. " | " .. observed .. " | sent: " .. sent)
+                    end
+                    task.wait(2)
+                end
+            end)
+        end,
+    })
+end
+
 -- ARMOR STATS EDITOR
 MiscTab:CreateSection("Armor Stats Editor")
 

@@ -1125,4 +1125,50 @@ do
     task.step(replacedFolder)
     assert(questStatus.text:find("quest folder changed; stopped", 1, true))
 end
+-- The experimental water request uses the observed payload, not fake statuses.
+do
+    local toggle = controls["Keep Soaked (Experimental)"].config.Callback
+    local label = labels["Soaked request: off"]
+    local char = node("WaterTester", "Model")
+    local human = char:Add(node("Humanoid", "Humanoid"))
+    human.Health = 100
+    player.Character = char
+    toggle(true)
+    local worker = task.threads[#task.threads]
+    assert(task.step(worker) == 2 and label.text:find("DrinkUp unavailable", 1, true))
+    local remote = storage:FindFirstChild("Remotes"):Add(node("DrinkUp", "RemoteEvent"))
+    task.step(worker)
+    assert(label.text:find("DrinkUp unavailable", 1, true), "wrong remote class must be rejected")
+    remote.ClassName = "UnreliableRemoteEvent"
+    local calls = {}
+    function remote:FireServer(...) table.insert(calls, table.pack(...)) end
+    local folder = player:FindFirstChild("Statuses")
+    assert(not folder:FindFirstChild("Soaked"))
+    task.step(worker)
+    assert(#calls == 1 and calls[1].n == 0 and not folder:FindFirstChild("Soaked"), "send only observed payload, never fake a status")
+    assert(label.text:find("Soaked not visible", 1, true))
+    local soaked = folder:Add(node("Soaked", "IntValue"))
+    soaked.Value = 4
+    task.step(worker)
+    assert(#calls == 2 and label.text:find("Soaked visible", 1, true) and soaked.Value == 4)
+    human.Health = 0
+    task.step(worker)
+    assert(#calls == 2 and label.text:find("waiting for living character", 1, true))
+    human.Health = 100
+    toggle(false)
+    assert(not soaked.destroyed and soaked.Value == 4)
+    toggle(true)
+    local nextWorker = task.threads[#task.threads]
+    task.step(worker)
+    assert(#calls == 2, "stale worker must not send after re-enable")
+    task.step(nextWorker)
+    assert(#calls == 3)
+    function remote:FireServer() error("failed") end
+    task.step(nextWorker)
+    assert(label.text:find("request: failed", 1, true) and #calls == 3)
+    toggle(false)
+    task.step(nextWorker)
+    assert(not soaked.destroyed, "disable must not remove an existing status")
+end
+
 print("Roblox mock integration checks passed")
