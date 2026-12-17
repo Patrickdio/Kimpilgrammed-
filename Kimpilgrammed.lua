@@ -2597,17 +2597,17 @@ do
     })
 end
 
--- The reference exposes the knife's swing input and animation assets, but not
--- the server weapon handler or a confirmed server-origin swing VFX signal.
+-- ZoneScript handles ClientEffect("JudgementHighlight"); the weapon server
+-- implementation and source/validation for that effect are not in the export.
 do
     MainTab:CreateSection("Kitchen Knife (Experimental)")
     local enabled, running, generation, monitorGeneration = false, false, 0, 0
     local interval, firstDelay = 0.75, 0.12
-    local boundCharacter, boundTool, boundAnimator
-    local activatedConnection, animationConnection, characterAddedConnection, childAddedConnection, childRemovedConnection
+    local boundCharacter, boundTool, boundEffect
+    local effectConnection, characterAddedConnection, childAddedConnection, childRemovedConnection
     local playerHelper
-    local status = MainTab:CreateLabel("Cuckoo Rush after swing: off")
-    local function report(text) status:Set("Cuckoo Rush after swing: " .. text) end
+    local status = MainTab:CreateLabel("Cuckoo Rush highlight: off")
+    local function report(text) status:Set("Cuckoo Rush highlight: " .. text) end
     local function disconnect(connection) if connection then connection:Disconnect() end end
     local function stop(reason)
         generation += 1
@@ -2631,58 +2631,55 @@ do
         if type(technique) == "string" and technique ~= "" and technique ~= "Cuckoo Rush" then
             return nil, "active technique is " .. technique .. ", not Cuckoo Rush"
         end
-        local stats = LP:FindFirstChild("PlayerStats")
-        local mana = stats and stats:FindFirstChild("Mana")
-        if mana and (mana:IsA("NumberValue") or mana:IsA("IntValue")) and mana.Value < 10 then return nil, "less than 10 mana; stopped" end
         return {character = character, tool = tool, remote = remote}
     end
-    local function start(source)
+    local function enoughMana()
+        local stats = LP:FindFirstChild("PlayerStats")
+        local mana = stats and stats:FindFirstChild("Mana")
+        return not (mana and (mana:IsA("NumberValue") or mana:IsA("IntValue")) and mana.Value < 10)
+    end
+    local function start()
         if not enabled or running then return end
         local original, reason = context()
-        if not original then report(reason .. "; swing again to retry"); return end
+        if not original then report(reason .. "; wait for the next JudgementHighlight"); return end
         generation += 1
         local token, sent = generation, 0
         running = true
-        report(source .. "; starting technique requests")
+        report("JudgementHighlight received; starting technique requests")
         task.spawn(function()
             task.wait(firstDelay)
             while enabled and running and token == generation do
                 local current, why = context()
                 if not current or current.character ~= original.character or current.tool ~= original.tool or current.remote ~= original.remote then
-                    if token == generation then stop((why or "weapon or remote changed") .. "; swing again to retry") end
+                    if token == generation then stop((why or "weapon or remote changed") .. "; wait for the next JudgementHighlight") end
                     return
                 end
-                if not pcall(function() original.remote:FireServer(3) end) then stop("technique request failed; swing again to retry"); return end
-                sent += 1
-                report("sent " .. sent .. " technique requests (unconfirmed)")
-                task.wait(interval)
+                if not enoughMana() then
+                    report("less than 10 mana; waiting to resume")
+                    task.wait(0.5)
+                else
+                    if not pcall(function() original.remote:FireServer(3) end) then stop("technique request failed; wait for the next JudgementHighlight"); return end
+                    sent += 1
+                    report("sent " .. sent .. " technique requests (unconfirmed)")
+                    task.wait(interval)
+                end
             end
         end)
     end
-    local function animationId(value)
-        if type(value) ~= "string" then return nil end
-        return value:match("[?&]id=(%d+)") or value:match("^rbxassetid://(%d+)$") or value:match("^(%d+)$")
-    end
-    local function matchesKnifeSwing(track, tool)
-        local animation = track and track.Animation
-        local id = animation and animationId(animation.AnimationId)
-        if not id then return false end
-        for _, name in ipairs({"Slash1", "Slash2", "Slash3"}) do
-            local candidate = tool:FindFirstChild(name)
-            if candidate and candidate:IsA("Animation") and id == animationId(candidate.AnimationId) then return true end
-        end
-        return false
+    local function effectRemote()
+        local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+        local remote = remotes and remotes:FindFirstChild("ClientEffect")
+        if remote and (remote:IsA("UnreliableRemoteEvent") or remote:IsA("RemoteEvent")) then return remote end
+        return nil
     end
     local refresh
     refresh = function()
         if not enabled then return end
         local character = LP.Character
         if character ~= boundCharacter then
-            if running then stop("character changed; swing again to retry") end
+            if running then stop("character changed; wait for the next JudgementHighlight") end
             disconnect(childAddedConnection); disconnect(childRemovedConnection)
-            disconnect(activatedConnection); disconnect(animationConnection)
-            childAddedConnection, childRemovedConnection = nil, nil
-            activatedConnection, animationConnection, boundTool, boundAnimator = nil, nil, nil, nil
+            childAddedConnection, childRemovedConnection, boundTool = nil, nil, nil
             boundCharacter = character
             if character then
                 childAddedConnection = character.ChildAdded:Connect(refresh)
@@ -2692,45 +2689,36 @@ do
         local tool = character and character:FindFirstChild("Kitchen Knife")
         if tool and (not tool:IsA("Tool") or tool.Parent ~= character) then tool = nil end
         if tool ~= boundTool then
-            if running then stop("weapon changed; swing again to retry") end
-            disconnect(activatedConnection); activatedConnection = nil
+            if running then stop("weapon changed; wait for the next JudgementHighlight") end
             boundTool = tool
-            if tool then
-                activatedConnection = tool.Activated:Connect(function()
-                    if enabled and LP.Character == character and tool.Parent == character then start("basic swing input detected") end
-                end)
-            end
         end
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-        if animator ~= boundAnimator then
-            disconnect(animationConnection); animationConnection = nil
-            boundAnimator = animator
-            if animator then
-                animationConnection = animator.AnimationPlayed:Connect(function(track)
-                    local current = boundTool
-                    if enabled and LP.Character == character and current and current.Parent == character and matchesKnifeSwing(track, current) then
-                        start("knife swing animation detected")
-                    end
+        local remote = effectRemote()
+        if remote ~= boundEffect then
+            disconnect(effectConnection); effectConnection = nil
+            boundEffect = remote
+            if remote then
+                effectConnection = remote.OnClientEvent:Connect(function(effect)
+                    -- Reject callbacks from a remote replaced before the next scan.
+                    if enabled and effectRemote() == remote and effect == "JudgementHighlight" then start() end
                 end)
             end
+            if not running then report(remote and "armed; waiting for JudgementHighlight" or "ClientEffect remote unavailable; waiting") end
         end
     end
     MainTab:CreateToggle({
-        Name = "Auto Cuckoo Rush After Swing (Experimental)",
+        Name = "Auto Cuckoo Rush on Judgement Highlight (Experimental)",
         CurrentValue = false,
-        Flag = "AutoCuckooRushAfterSwing",
+        Flag = "AutoCuckooRushJudgement",
         Callback = function(value)
             enabled = value
             monitorGeneration += 1
             local monitor = monitorGeneration
-            disconnect(activatedConnection); activatedConnection = nil
-            disconnect(animationConnection); animationConnection = nil
+            disconnect(effectConnection); effectConnection = nil
             disconnect(characterAddedConnection); characterAddedConnection = nil
             disconnect(childAddedConnection); childAddedConnection = nil
             disconnect(childRemovedConnection); childRemovedConnection = nil
-            boundCharacter, boundTool, boundAnimator, playerHelper = nil, nil, nil, nil
-            stop(value and "armed; basic swing with Kitchen Knife" or "off")
+            boundCharacter, boundTool, boundEffect, playerHelper = nil, nil, nil, nil
+            stop(value and "ClientEffect remote unavailable; waiting" or "off")
             if not value then return end
             characterAddedConnection = LP.CharacterAdded:Connect(refresh)
             refresh()
@@ -2739,7 +2727,7 @@ do
                 local ok, helper = pcall(function() return require(helperModule) end)
                 if enabled and monitor == monitorGeneration and ok and type(helper) == "table" then playerHelper = helper end
             end)
-            -- Rebind if the character, tool or Animator appears or is replaced.
+            -- Rebind when ClientEffect or the equipped character changes.
             task.spawn(function()
                 while enabled and monitor == monitorGeneration do
                     refresh()

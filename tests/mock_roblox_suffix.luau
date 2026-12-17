@@ -1256,26 +1256,33 @@ do
     knife:SetAttribute("ForcedTechnique", true); knife:SetAttribute("Technique", "Cuckoo Rush")
     local slash = knife:Add(node("Slash", "RemoteEvent"))
     local animation = knife:Add(node("Slash1", "Animation")); animation.AnimationId = "rbxassetid://12345"
-    local unrelated = node("Other", "Animation"); unrelated.AnimationId = "rbxassetid://98765"
     local stats = player:Add(node("PlayerStats", "Folder"))
     local mana = stats:Add(node("Mana", "NumberValue")); mana.Value = 100
     player.Character = char
     local calls = {}
     function slash:FireServer(code) table.insert(calls, code) end
-    local toggle = controls["Auto Cuckoo Rush After Swing (Experimental)"].config.Callback
-    local label = labels["Cuckoo Rush after swing: off"]
+    local toggle = controls["Auto Cuckoo Rush on Judgement Highlight (Experimental)"].config.Callback
+    local label = labels["Cuckoo Rush highlight: off"]
+    local remotes = storage:FindFirstChild("Remotes")
+    local effect = remotes:Add(node("ClientEffect", "RemoteFunction")); effect.OnClientEvent = event()
     toggle(true)
     local loadHelper, monitor = task.threads[#task.threads-1], task.threads[#task.threads]
     task.step(loadHelper)
-    assert(task.step(monitor) == 0.2 and #calls == 0, "enabling must not attack")
+    assert(task.step(monitor) == 0.2 and label.text:find("remote unavailable", 1, true))
     local before = #task.threads
-    animator.AnimationPlayed:Fire({Animation = unrelated})
-    assert(#calls == 0 and #task.threads == before, "unrelated animations must not attack")
-    knife.Activated:Fire()
+    knife.Activated:Fire(); animator.AnimationPlayed:Fire({Animation = animation})
+    effect.OnClientEvent:Fire("JudgementHighlight")
+    assert(#calls == 0 and #task.threads == before, "swings and wrong remote types must not start loop")
+    effect.ClassName = "UnreliableRemoteEvent"
+    assert(task.step(monitor) == 0.2 and label.text:find("waiting for JudgementHighlight", 1, true))
+    effect.OnClientEvent:Fire("Judgement Highlight")
+    effect.OnClientEvent:Fire("OtherEffect")
+    assert(#task.threads == before, "only the exact event name should start the loop")
+    effect.OnClientEvent:Fire("JudgementHighlight", {})
     local worker = task.threads[#task.threads]
-    animator.AnimationPlayed:Fire({Animation = animation})
-    knife.Activated:Fire()
-    assert(#task.threads == before + 1, "repeated swing signals must not create extra loops")
+    effect.OnClientEvent:Fire("JudgementHighlight")
+    assert(#task.threads == before + 1, "repeated effects must not create extra loops")
+    assert(label.text:find("JudgementHighlight received", 1, true))
     assert(task.step(worker) == 0.12 and #calls == 0)
     assert(task.step(worker) == 0.75 and calls[1] == 3)
     assert(task.step(worker) == 0.75 and calls[2] == 3)
@@ -1284,50 +1291,58 @@ do
     toggle(false)
     task.step(worker); task.step(monitor)
     local count, threads = #calls, #task.threads
-    knife.Activated:Fire(); animator.AnimationPlayed:Fire({Animation = animation})
-    assert(#calls == count and #task.threads == threads and label.text == "Cuckoo Rush after swing: off")
-    -- Matching swing animation can independently start the loop.
+    effect.OnClientEvent:Fire("JudgementHighlight")
+    assert(#calls == count and #task.threads == threads and label.text == "Cuckoo Rush highlight: off")
     toggle(true)
     local helper2, monitor2 = task.threads[#task.threads-1], task.threads[#task.threads]
     task.step(helper2); task.step(monitor2)
-    animator.AnimationPlayed:Fire({Animation = unrelated})
-    assert(#task.threads == threads + 2)
-    animator.AnimationPlayed:Fire({Animation = animation})
-    local viaAnimation = task.threads[#task.threads]
-    assert(task.step(viaAnimation) == 0.12)
+    effect.OnClientEvent:Fire("JudgementHighlight")
+    local lowMana = task.threads[#task.threads]
+    assert(task.step(lowMana) == 0.12)
     mana.Value = 5
-    task.step(viaAnimation)
+    assert(task.step(lowMana) == 0.5)
     assert(#calls == count and label.text:find("less than 10 mana", 1, true))
     mana.Value = 100
+    assert(task.step(lowMana) == 0.75 and #calls == count + 1, "loop must resume when mana returns")
     technique = "Different Technique"
-    knife.Activated:Fire()
+    task.step(lowMana)
     assert(label.text:find("not Cuckoo Rush", 1, true))
     technique = "Cuckoo Rush"
     controls["Cuckoo Rush Repeat Seconds"].config.Callback("0.5")
     controls["Cuckoo Rush First Request Delay"].config.Callback("0.2")
-    knife.Activated:Fire()
+    effect.OnClientEvent:Fire("JudgementHighlight")
     local stale = task.threads[#task.threads]
     assert(task.step(stale) == 0.2)
     knife.Parent = nil
     task.step(stale)
     assert(label.text:find("equip Kitchen Knife", 1, true))
     knife.Parent = char
-    knife.Activated:Fire()
+    effect.OnClientEvent:Fire("JudgementHighlight")
     local replaced = task.threads[#task.threads]
     assert(task.step(replaced) == 0.2)
     slash.Name = "OldSlash"
     knife:Add(node("Slash", "RemoteEvent"))
     task.step(replaced)
     assert(label.text:find("remote changed", 1, true))
+    -- Replacing the effect remote disconnects the old signal and accepts the
+    -- regular RemoteEvent class too; stale callbacks are ignored immediately.
+    effect.Name = "OldClientEffect"
+    local replacement = remotes:Add(node("ClientEffect", "RemoteEvent")); replacement.OnClientEvent = event()
+    local beforeReplace = #task.threads
+    effect.OnClientEvent:Fire("JudgementHighlight")
+    assert(#task.threads == beforeReplace, "stale effects cannot trigger before rescan")
+    task.step(monitor2)
+    effect.OnClientEvent:Fire("JudgementHighlight")
+    assert(#task.threads == beforeReplace, "old effect listener must disconnect")
     toggle(false); task.step(monitor2)
-    -- No helper or mana value: the actual tool activation still works.
+    -- No helper or mana value: the effect still starts requests.
     helper.mockModule = nil; mana.Name = "OldMana"
     local newRemote = knife:FindFirstChild("Slash")
     function newRemote:FireServer(code) table.insert(calls, code) end
     toggle(true)
     local monitor3 = task.threads[#task.threads]
     task.step(task.threads[#task.threads-1]); task.step(monitor3)
-    knife.Activated:Fire()
+    replacement.OnClientEvent:Fire("JudgementHighlight")
     local noHelper = task.threads[#task.threads]
     assert(task.step(noHelper) == 0.2)
     assert(task.step(noHelper) == 0.5 and calls[#calls] == 3)
@@ -1340,7 +1355,7 @@ do
     player.Character = newCharacter; player.CharacterAdded:Fire(newCharacter)
     assert(label.text:find("character changed", 1, true))
     task.step(noHelper)
-    newKnife.Activated:Fire()
+    replacement.OnClientEvent:Fire("JudgementHighlight")
     local afterRespawn = task.threads[#task.threads]
     assert(task.step(afterRespawn) == 0.2 and task.step(afterRespawn) == 0.5 and calls[#calls] == 3)
     toggle(false)
