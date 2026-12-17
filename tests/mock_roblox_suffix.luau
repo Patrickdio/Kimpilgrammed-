@@ -1247,8 +1247,8 @@ do
 end
 do
     local helper = storage:Add(node("PlayerHelper", "ModuleScript"))
-    local technique = "Cuckoo Rush"
-    helper.mockModule = {GetTechniqueForPlayer = function() return technique end}
+    local technique, manaCost = "Cuckoo Rush", 10
+    helper.mockModule = {GetTechniqueForPlayer = function() return technique end, GetManaCost = function() return manaCost end}
     local char = node("KnifeCharacter", "Model")
     local hum = char:Add(node("Humanoid", "Humanoid")); hum.Health = 100
     local animator = hum:Add(node("Animator", "Animator")); animator.AnimationPlayed = event()
@@ -1264,6 +1264,9 @@ do
     local toggle = controls["Auto Cuckoo Rush on Judgement Highlight (Experimental)"].config.Callback
     local label = labels["Cuckoo Rush highlight: off"]
     local diagnostics = labels["Cuckoo diagnostics: swings 0 | highlights 0 | requests 0"]
+    local issueLabel = labels["Cuckoo last issue: --"]
+    local manaLabel = labels["Cuckoo mana: --"]
+    local testOnce = controls["Test Cuckoo Rush Request Once"].config.Callback
     local fallback = controls["Cuckoo Rush Start on Basic Swing (Fallback)"].config.Callback
     local remotes = storage:FindFirstChild("Remotes")
     local effect = remotes:Add(node("ClientEffect", "RemoteFunction")); effect.OnClientEvent = event()
@@ -1305,7 +1308,8 @@ do
     assert(task.step(lowMana) == 0.12)
     mana.Value = 5
     assert(task.step(lowMana) == 0.5)
-    assert(#calls == count and label.text:find("less than 10 mana", 1, true))
+    assert(#calls == count and label.text:find("below estimated cost 10", 1, true))
+    assert(issueLabel.text:find("mana 5 below estimated cost 10", 1, true) and manaLabel.text:find("5 | estimated secret cost: 10", 1, true))
     mana.Value = 100
     assert(task.step(lowMana) == 0.75 and #calls == count + 1, "loop must resume when mana returns")
     technique = "Different Technique"
@@ -1384,5 +1388,55 @@ do
     newKnife.Activated:Fire(); replacement.OnClientEvent:Fire("JudgementHighlight")
     assert(#calls == afterOff, "main toggle off must stop both triggers")
     fallback(false)
+    testOnce()
+    assert(#calls == afterOff and label.text:find("enable the main toggle", 1, true))
+    -- Discounted mana costs must not be blocked by a fixed 10-mana threshold.
+    helper.mockModule = {GetTechniqueForPlayer = function() return technique end, GetManaCost = function() return 5 end}
+    mana.Name = "Mana"; mana.Value = 6
+    toggle(true)
+    local discountedHelper, discountedMonitor = task.threads[#task.threads-1], task.threads[#task.threads]
+    task.step(discountedHelper); task.step(discountedMonitor)
+    replacement.OnClientEvent:Fire("JudgementHighlight")
+    local discounted = task.threads[#task.threads]
+    assert(task.step(discounted) == 0.2 and task.step(discounted) == 0.5)
+    assert(#calls == afterOff + 1 and manaLabel.text:find("6 | estimated secret cost: 5", 1, true))
+    testOnce()
+    assert(#calls == afterOff + 1 and label.text:find("loop running", 1, true))
+    toggle(false); task.step(discounted); task.step(discountedMonitor)
+    toggle(true)
+    local testMonitor = task.threads[#task.threads]
+    task.step(task.threads[#task.threads-1]); task.step(testMonitor)
+    testOnce()
+    assert(#calls == afterOff + 2 and label.text:find("one test request sent", 1, true))
+    function respawnRemote:FireServer() error("simulated failure") end
+    testOnce()
+    assert(issueLabel.text:find("simulated failure", 1, true) and label.text:find("test request failed", 1, true))
+    -- A broken local getter must be surfaced instead of failing silently.
+    local oldFind = newCharacter.FindFirstChild
+    newCharacter.FindFirstChild = function() error("simulated context failure") end
+    replacement.OnClientEvent:Fire("JudgementHighlight")
+    assert(issueLabel.text:find("trigger error", 1, true) and issueLabel.text:find("simulated context failure", 1, true))
+    newCharacter.FindFirstChild = oldFind
+    toggle(false); task.step(testMonitor)
+    -- A helper can yield while looking up the cost; disabling must still stop
+    -- a pending worker or one-shot test before it sends anything.
+    function respawnRemote:FireServer(code) table.insert(calls, code) end
+    helper.mockModule = {GetTechniqueForPlayer = function() return technique end, GetManaCost = function() task.wait(0.4); return 5 end}
+    toggle(true)
+    local yieldMonitor = task.threads[#task.threads]
+    task.step(task.threads[#task.threads-1]); task.step(yieldMonitor)
+    replacement.OnClientEvent:Fire("JudgementHighlight")
+    local yieldingWorker = task.threads[#task.threads]
+    assert(task.step(yieldingWorker) == 0.2 and task.step(yieldingWorker) == 0.4)
+    local countBeforeDisable = #calls
+    toggle(false); task.step(yieldingWorker); task.step(yieldMonitor)
+    assert(#calls == countBeforeDisable and label.text == "Cuckoo Rush highlight: off")
+    toggle(true)
+    local yieldMonitor2 = task.threads[#task.threads]
+    task.step(task.threads[#task.threads-1]); task.step(yieldMonitor2)
+    local oneShot = coroutine.create(testOnce)
+    assert(task.step(oneShot) == 0.4)
+    toggle(false); task.step(oneShot); task.step(yieldMonitor2)
+    assert(#calls == countBeforeDisable and label.text == "Cuckoo Rush highlight: off")
 end
 print("Roblox mock integration checks passed")

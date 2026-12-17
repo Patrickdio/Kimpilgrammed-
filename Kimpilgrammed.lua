@@ -2609,7 +2609,10 @@ do
     local swings, highlights, requests = 0, 0, 0
     local status = MainTab:CreateLabel("Cuckoo Rush highlight: off")
     local diagnostics = MainTab:CreateLabel("Cuckoo diagnostics: swings 0 | highlights 0 | requests 0")
+    local issueLabel = MainTab:CreateLabel("Cuckoo last issue: --")
+    local manaLabel = MainTab:CreateLabel("Cuckoo mana: --")
     local function report(text) status:Set("Cuckoo Rush highlight: " .. text) end
+    local function issue(text) issueLabel:Set("Cuckoo last issue: " .. tostring(text):sub(1, 180)) end
     local function reportCounts()
         diagnostics:Set("Cuckoo diagnostics: swings " .. swings .. " | highlights " .. highlights .. " | requests " .. requests)
     end
@@ -2645,37 +2648,76 @@ do
     local function enoughMana()
         local stats = LP:FindFirstChild("PlayerStats")
         local mana = stats and stats:FindFirstChild("Mana")
-        return not (mana and (mana:IsA("NumberValue") or mana:IsA("IntValue")) and mana.Value < 10)
+        if not mana or not (mana:IsA("NumberValue") or mana:IsA("IntValue")) then
+            manaLabel:Set("Cuckoo mana: unavailable; server decides")
+            return true
+        end
+        local amount, cost = mana.Value, nil
+        if playerHelper and type(playerHelper.GetManaCost) == "function" then
+            local ok, value = pcall(playerHelper.GetManaCost, LP, 10)
+            if ok and type(value) == "number" and value == value and value >= 0 and value < math.huge then cost = value end
+        end
+        manaLabel:Set("Cuckoo mana: " .. tostring(amount) .. " | estimated secret cost: " .. (cost and tostring(cost) or "unknown"))
+        -- Buffs and equipment can change the nominal 10 mana cost. If the
+        -- game's estimate is unavailable, don't invent a blocking threshold.
+        if cost and amount < cost then return false, "mana " .. tostring(amount) .. " below estimated cost " .. tostring(cost) end
+        return true
+    end
+    local function sendTechnique(remote)
+        local ok, err = pcall(function() remote:FireServer(3) end)
+        if not ok then return false, tostring(err) end
+        requests += 1
+        reportCounts()
+        return true
     end
     local function start(source)
         if not enabled or running then return end
+        local startGeneration = generation
         local original, reason = context()
-        if not original then report(reason .. "; waiting for trigger"); return end
+        if not enabled or running or generation ~= startGeneration then return end
+        if not original then issue(reason); report(reason .. "; waiting for trigger"); return end
         generation += 1
         local token, sent = generation, 0
         running = true
         report(source .. "; starting technique requests")
         task.spawn(function()
-            task.wait(firstDelay)
-            while enabled and running and token == generation do
-                local current, why = context()
-                if not current or current.character ~= original.character or current.tool ~= original.tool or current.remote ~= original.remote then
-                    if token == generation then stop((why or "weapon or remote changed") .. "; waiting for trigger") end
-                    return
+            local ok, err = pcall(function()
+                task.wait(firstDelay)
+                while enabled and running and token == generation do
+                    local current, why = context()
+                    if not enabled or not running or token ~= generation then return end
+                    if not current or current.character ~= original.character or current.tool ~= original.tool or current.remote ~= original.remote then
+                        if token == generation then
+                            local reason = why or "weapon or remote changed"
+                            issue(reason); stop(reason .. "; waiting for trigger")
+                        end
+                        return
+                    end
+                    local sufficient, manaReason = enoughMana()
+                    if not enabled or not running or token ~= generation then return end
+                    if LP.Character ~= original.character or original.tool.Parent ~= original.character or original.tool:FindFirstChild("Slash") ~= original.remote then
+                        issue("character, weapon or remote changed"); stop("weapon or character changed; waiting for trigger"); return
+                    end
+                    if not sufficient then
+                        issue(manaReason)
+                        report(manaReason .. "; waiting to resume")
+                        task.wait(0.5)
+                    else
+                        local fired, failure = sendTechnique(original.remote)
+                        if not fired then issue("request failed: " .. failure); stop("technique request failed; see last issue"); return end
+                        sent += 1
+                        report("sent " .. sent .. " technique requests (unconfirmed)")
+                        task.wait(interval)
+                    end
                 end
-                if not enoughMana() then
-                    report("less than 10 mana; waiting to resume")
-                    task.wait(0.5)
-                else
-                    if not pcall(function() original.remote:FireServer(3) end) then stop("technique request failed; waiting for trigger"); return end
-                    sent += 1
-                    requests += 1
-                    reportCounts()
-                    report("sent " .. sent .. " technique requests (unconfirmed)")
-                    task.wait(interval)
-                end
-            end
+            end)
+            if not ok and token == generation then issue("loop error: " .. tostring(err)); stop("loop error; see last issue") end
         end)
+    end
+    local function tryStart(source)
+        local startGeneration = generation
+        local ok, err = pcall(start, source)
+        if not ok and enabled and generation == startGeneration then issue("trigger error: " .. tostring(err)); stop("trigger error; see last issue") end
     end
     local function effectRemote()
         local remotes = ReplicatedStorage:FindFirstChild("Remotes")
@@ -2688,7 +2730,7 @@ do
         if not enabled then return end
         local character = LP.Character
         if character ~= boundCharacter then
-            if running then stop("character changed; waiting for trigger") end
+            if running then issue("character changed"); stop("character changed; waiting for trigger") end
             disconnect(childAddedConnection); disconnect(childRemovedConnection); disconnect(swingConnection)
             childAddedConnection, childRemovedConnection, swingConnection, boundTool = nil, nil, nil, nil
             boundCharacter = character
@@ -2700,7 +2742,7 @@ do
         local tool = character and character:FindFirstChild("Kitchen Knife")
         if tool and (not tool:IsA("Tool") or tool.Parent ~= character) then tool = nil end
         if tool ~= boundTool then
-            if running then stop("weapon changed; waiting for trigger") end
+            if running then issue("weapon changed"); stop("weapon changed; waiting for trigger") end
             disconnect(swingConnection); swingConnection = nil
             boundTool = tool
             if tool then
@@ -2708,7 +2750,7 @@ do
                     if not enabled or LP.Character ~= character or tool.Parent ~= character then return end
                     swings += 1
                     reportCounts()
-                    if swingFallback then start("basic swing input detected") end
+                    if swingFallback then tryStart("basic swing input detected") end
                 end)
             end
         end
@@ -2722,7 +2764,7 @@ do
                     if enabled and effectRemote() == remote and effect == "JudgementHighlight" then
                         highlights += 1
                         reportCounts()
-                        start("JudgementHighlight received")
+                        tryStart("JudgementHighlight received")
                     end
                 end)
             end
@@ -2743,7 +2785,10 @@ do
             disconnect(childAddedConnection); childAddedConnection = nil
             disconnect(childRemovedConnection); childRemovedConnection = nil
             boundCharacter, boundTool, boundEffect, playerHelper = nil, nil, nil, nil
-            if value then swings, highlights, requests = 0, 0, 0; reportCounts() end
+            if value then
+                swings, highlights, requests = 0, 0, 0
+                reportCounts(); issue("--"); manaLabel:Set("Cuckoo mana: --")
+            end
             stop(value and idleStatus() or "off")
             if not value then return end
             characterAddedConnection = LP.CharacterAdded:Connect(refresh)
@@ -2760,6 +2805,30 @@ do
                     task.wait(0.2)
                 end
             end)
+        end,
+    })
+    MainTab:CreateButton({
+        Name = "Test Cuckoo Rush Request Once",
+        Callback = function()
+            if not enabled then report("enable the main toggle first"); return end
+            if running then report("loop running; turn main toggle off and on to test once"); return end
+            local testGeneration = generation
+            local ok, err = pcall(function()
+                local current, reason = context()
+                if not enabled or running or generation ~= testGeneration then return end
+                if not current then issue(reason); report(reason); return end
+                -- Explicit one-shot diagnostic: the server still decides cost,
+                -- cooldown and whether this is the secret slash or the flurry.
+                enoughMana()
+                if not enabled or running or generation ~= testGeneration then return end
+                if LP.Character ~= current.character or current.tool.Parent ~= current.character or current.tool:FindFirstChild("Slash") ~= current.remote then
+                    issue("character, weapon or remote changed"); report("test cancelled; weapon or character changed"); return
+                end
+                local fired, failure = sendTechnique(current.remote)
+                if not fired then issue("test request failed: " .. failure); report("test request failed; see last issue"); return end
+                report("one test request sent (unconfirmed)")
+            end)
+            if not ok and enabled and generation == testGeneration then issue("test error: " .. tostring(err)); report("test error; see last issue") end
         end,
     })
     MainTab:CreateToggle({
