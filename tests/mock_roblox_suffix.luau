@@ -1263,6 +1263,8 @@ do
     function slash:FireServer(code) table.insert(calls, code) end
     local toggle = controls["Auto Cuckoo Rush on Judgement Highlight (Experimental)"].config.Callback
     local label = labels["Cuckoo Rush highlight: off"]
+    local diagnostics = labels["Cuckoo diagnostics: swings 0 | highlights 0 | requests 0"]
+    local fallback = controls["Cuckoo Rush Start on Basic Swing (Fallback)"].config.Callback
     local remotes = storage:FindFirstChild("Remotes")
     local effect = remotes:Add(node("ClientEffect", "RemoteFunction")); effect.OnClientEvent = event()
     toggle(true)
@@ -1273,6 +1275,7 @@ do
     knife.Activated:Fire(); animator.AnimationPlayed:Fire({Animation = animation})
     effect.OnClientEvent:Fire("JudgementHighlight")
     assert(#calls == 0 and #task.threads == before, "swings and wrong remote types must not start loop")
+    assert(diagnostics.text == "Cuckoo diagnostics: swings 1 | highlights 0 | requests 0")
     effect.ClassName = "UnreliableRemoteEvent"
     assert(task.step(monitor) == 0.2 and label.text:find("waiting for JudgementHighlight", 1, true))
     effect.OnClientEvent:Fire("Judgement Highlight")
@@ -1287,6 +1290,7 @@ do
     assert(task.step(worker) == 0.75 and calls[1] == 3)
     assert(task.step(worker) == 0.75 and calls[2] == 3)
     assert(label.text:find("2 technique requests", 1, true))
+    assert(diagnostics.text == "Cuckoo diagnostics: swings 1 | highlights 2 | requests 2")
     for _, code in ipairs(calls) do assert(code == 3, "helper must never send basic swings") end
     toggle(false)
     task.step(worker); task.step(monitor)
@@ -1364,6 +1368,21 @@ do
     local monitor4 = task.threads[#task.threads]
     task.step(afterRespawn); task.step(monitor3)
     assert(#calls == lastCount, "an old loop must not resume after a rapid re-enable")
-    toggle(false); task.step(monitor4)
+    -- The separately enabled fallback starts only from an actual local tool
+    -- activation, and still sends technique only; an effect cannot stack it.
+    fallback(true)
+    newKnife.Activated:Fire()
+    local fallbackWorker = task.threads[#task.threads]
+    local workerCount = #task.threads
+    replacement.OnClientEvent:Fire("JudgementHighlight")
+    assert(#task.threads == workerCount)
+    assert(task.step(fallbackWorker) == 0.2)
+    assert(task.step(fallbackWorker) == 0.5 and #calls == lastCount + 1 and calls[#calls] == 3)
+    assert(diagnostics.text == "Cuckoo diagnostics: swings 1 | highlights 1 | requests 1")
+    toggle(false); task.step(fallbackWorker); task.step(monitor4)
+    local afterOff = #calls
+    newKnife.Activated:Fire(); replacement.OnClientEvent:Fire("JudgementHighlight")
+    assert(#calls == afterOff, "main toggle off must stop both triggers")
+    fallback(false)
 end
 print("Roblox mock integration checks passed")

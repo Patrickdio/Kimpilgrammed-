@@ -2601,13 +2601,22 @@ end
 -- implementation and source/validation for that effect are not in the export.
 do
     MainTab:CreateSection("Kitchen Knife (Experimental)")
-    local enabled, running, generation, monitorGeneration = false, false, 0, 0
+    local enabled, running, swingFallback, generation, monitorGeneration = false, false, false, 0, 0
     local interval, firstDelay = 0.75, 0.12
     local boundCharacter, boundTool, boundEffect
-    local effectConnection, characterAddedConnection, childAddedConnection, childRemovedConnection
+    local effectConnection, swingConnection, characterAddedConnection, childAddedConnection, childRemovedConnection
     local playerHelper
+    local swings, highlights, requests = 0, 0, 0
     local status = MainTab:CreateLabel("Cuckoo Rush highlight: off")
+    local diagnostics = MainTab:CreateLabel("Cuckoo diagnostics: swings 0 | highlights 0 | requests 0")
     local function report(text) status:Set("Cuckoo Rush highlight: " .. text) end
+    local function reportCounts()
+        diagnostics:Set("Cuckoo diagnostics: swings " .. swings .. " | highlights " .. highlights .. " | requests " .. requests)
+    end
+    local function idleStatus()
+        if not boundEffect then return swingFallback and "ClientEffect unavailable; swing fallback ready" or "ClientEffect remote unavailable; waiting" end
+        return swingFallback and "armed; swing or wait for highlight" or "armed; waiting for JudgementHighlight"
+    end
     local function disconnect(connection) if connection then connection:Disconnect() end end
     local function stop(reason)
         generation += 1
@@ -2638,28 +2647,30 @@ do
         local mana = stats and stats:FindFirstChild("Mana")
         return not (mana and (mana:IsA("NumberValue") or mana:IsA("IntValue")) and mana.Value < 10)
     end
-    local function start()
+    local function start(source)
         if not enabled or running then return end
         local original, reason = context()
-        if not original then report(reason .. "; wait for the next JudgementHighlight"); return end
+        if not original then report(reason .. "; waiting for trigger"); return end
         generation += 1
         local token, sent = generation, 0
         running = true
-        report("JudgementHighlight received; starting technique requests")
+        report(source .. "; starting technique requests")
         task.spawn(function()
             task.wait(firstDelay)
             while enabled and running and token == generation do
                 local current, why = context()
                 if not current or current.character ~= original.character or current.tool ~= original.tool or current.remote ~= original.remote then
-                    if token == generation then stop((why or "weapon or remote changed") .. "; wait for the next JudgementHighlight") end
+                    if token == generation then stop((why or "weapon or remote changed") .. "; waiting for trigger") end
                     return
                 end
                 if not enoughMana() then
                     report("less than 10 mana; waiting to resume")
                     task.wait(0.5)
                 else
-                    if not pcall(function() original.remote:FireServer(3) end) then stop("technique request failed; wait for the next JudgementHighlight"); return end
+                    if not pcall(function() original.remote:FireServer(3) end) then stop("technique request failed; waiting for trigger"); return end
                     sent += 1
+                    requests += 1
+                    reportCounts()
                     report("sent " .. sent .. " technique requests (unconfirmed)")
                     task.wait(interval)
                 end
@@ -2677,9 +2688,9 @@ do
         if not enabled then return end
         local character = LP.Character
         if character ~= boundCharacter then
-            if running then stop("character changed; wait for the next JudgementHighlight") end
-            disconnect(childAddedConnection); disconnect(childRemovedConnection)
-            childAddedConnection, childRemovedConnection, boundTool = nil, nil, nil
+            if running then stop("character changed; waiting for trigger") end
+            disconnect(childAddedConnection); disconnect(childRemovedConnection); disconnect(swingConnection)
+            childAddedConnection, childRemovedConnection, swingConnection, boundTool = nil, nil, nil, nil
             boundCharacter = character
             if character then
                 childAddedConnection = character.ChildAdded:Connect(refresh)
@@ -2689,8 +2700,17 @@ do
         local tool = character and character:FindFirstChild("Kitchen Knife")
         if tool and (not tool:IsA("Tool") or tool.Parent ~= character) then tool = nil end
         if tool ~= boundTool then
-            if running then stop("weapon changed; wait for the next JudgementHighlight") end
+            if running then stop("weapon changed; waiting for trigger") end
+            disconnect(swingConnection); swingConnection = nil
             boundTool = tool
+            if tool then
+                swingConnection = tool.Activated:Connect(function()
+                    if not enabled or LP.Character ~= character or tool.Parent ~= character then return end
+                    swings += 1
+                    reportCounts()
+                    if swingFallback then start("basic swing input detected") end
+                end)
+            end
         end
         local remote = effectRemote()
         if remote ~= boundEffect then
@@ -2699,10 +2719,14 @@ do
             if remote then
                 effectConnection = remote.OnClientEvent:Connect(function(effect)
                     -- Reject callbacks from a remote replaced before the next scan.
-                    if enabled and effectRemote() == remote and effect == "JudgementHighlight" then start() end
+                    if enabled and effectRemote() == remote and effect == "JudgementHighlight" then
+                        highlights += 1
+                        reportCounts()
+                        start("JudgementHighlight received")
+                    end
                 end)
             end
-            if not running then report(remote and "armed; waiting for JudgementHighlight" or "ClientEffect remote unavailable; waiting") end
+            if not running then report(idleStatus()) end
         end
     end
     MainTab:CreateToggle({
@@ -2714,11 +2738,13 @@ do
             monitorGeneration += 1
             local monitor = monitorGeneration
             disconnect(effectConnection); effectConnection = nil
+            disconnect(swingConnection); swingConnection = nil
             disconnect(characterAddedConnection); characterAddedConnection = nil
             disconnect(childAddedConnection); childAddedConnection = nil
             disconnect(childRemovedConnection); childRemovedConnection = nil
             boundCharacter, boundTool, boundEffect, playerHelper = nil, nil, nil, nil
-            stop(value and "ClientEffect remote unavailable; waiting" or "off")
+            if value then swings, highlights, requests = 0, 0, 0; reportCounts() end
+            stop(value and idleStatus() or "off")
             if not value then return end
             characterAddedConnection = LP.CharacterAdded:Connect(refresh)
             refresh()
@@ -2734,6 +2760,15 @@ do
                     task.wait(0.2)
                 end
             end)
+        end,
+    })
+    MainTab:CreateToggle({
+        Name = "Cuckoo Rush Start on Basic Swing (Fallback)",
+        CurrentValue = false,
+        Flag = "CuckooRushSwingFallback",
+        Callback = function(value)
+            swingFallback = value
+            if enabled and not running then report(idleStatus()) end
         end,
     })
     MainTab:CreateInput({
