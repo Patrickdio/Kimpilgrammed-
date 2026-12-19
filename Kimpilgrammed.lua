@@ -2153,16 +2153,16 @@ do
         end
     end
 
-    local function dodge(threatDirection)
+    local function dodge(threatDirection, preview)
         if busy then
-            if threatDirection then return end -- Never replay a stale predicted slash.
+            if threatDirection or preview then return end -- Never replay a stale slash or preview.
             pending = true -- Coalesce bursts of parries into one follow-up pose.
             return
         end
         local character = LP.Character
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         local root = character and character:FindFirstChild("HumanoidRootPart")
-        if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") or root.Anchored then
+        if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") or (root.Anchored and not preview) then
             label:Set("Kai Dodges: waiting for a living character")
             return
         end
@@ -2180,7 +2180,9 @@ do
             activeAnimation = Instance.new("Animation")
             activeAnimation.AnimationId = CONFIG.AnimationIds[math.random(1, #CONFIG.AnimationIds)]
             activeTrack = animator:LoadAnimation(activeAnimation)
-            activeTrack.Priority = Enum.AnimationPriority.Action
+            -- The game plays normal parries at Action3, which hides Action.
+            -- Action4 takes precedence without stopping the game's own tracks.
+            activeTrack.Priority = Enum.AnimationPriority.Action4
             activeTrack.Looped = false
             local thisTrack = activeTrack
             local function finish()
@@ -2188,6 +2190,12 @@ do
                 Disconnect(trackConnection)
                 trackConnection = nil
                 activeTrack = nil
+                -- Length stays zero if the asset never finishes loading. Play()
+                -- returning successfully alone does not prove a visible animation.
+                local gotLength, length = pcall(function() return thisTrack.Length end)
+                if gotLength and type(length) == "number" and length == 0 then
+                    label:Set("Kai Dodges: animation not loaded | check rig or asset access")
+                end
                 pcall(function() thisTrack:Destroy() end)
                 if activeAnimation then pcall(function() activeAnimation:Destroy() end) end
                 activeAnimation = nil
@@ -2207,6 +2215,8 @@ do
                     finish()
                 end
             end)
+            -- The diagnostic button plays only the animation: no movement or flash.
+            if preview then return end
             local flashOk, flashError = pcall(flash)
             if not flashOk then warn("Kai flash failed:", flashError) end
             local velocity = root.AssemblyLinearVelocity
@@ -2220,7 +2230,8 @@ do
                 end)
             end
         end)
-        if ok then label:Set("Kai Dodges: triggered | local visuals, i-frames unconfirmed")
+        if ok then
+            label:Set(preview and "Kai Dodges: test animation requested | no movement" or "Kai Dodges: parry or prediction | animation requested")
         else
             clearEffects()
             label:Set("Kai Dodges: Kai GuyOld animation unavailable")
@@ -2229,7 +2240,10 @@ do
     end
 
     local function updateParryRemote()
-        local remote = GetRemote("Parry")
+        local folder = ReplicatedStorage:FindFirstChild("Remotes")
+        local remote = folder and folder:FindFirstChild("Parry")
+        -- Some game versions may use a regular RemoteEvent instead.
+        if remote and not (remote:IsA("RemoteEvent") or remote:IsA("UnreliableRemoteEvent")) then remote = nil end
         if remote == parryRemote then return end
         Disconnect(parryConnection)
         parryConnection, parryRemote = nil, remote
@@ -2334,6 +2348,17 @@ do
             end)
         end
     end
+
+    MainTab:CreateButton({
+        Name = "Test Kai Dodge Animation",
+        Callback = function()
+            if not enabled then
+                label:Set("Kai Dodges: enable the toggle before testing")
+                return
+            end
+            dodge(nil, true)
+        end,
+    })
 
     MainTab:CreateToggle({
         Name = "Kai Thief Slash Prediction (experimental)",

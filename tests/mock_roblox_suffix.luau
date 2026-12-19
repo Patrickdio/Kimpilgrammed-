@@ -291,6 +291,10 @@ ownHumanoid.RigType = Enum.HumanoidRigType.R6
 local r6Joint = fxTorso:Add(node("RootJoint", "Motor6D"))
 local initialC0 = CFrame.Angles(0, 0, 0)
 r6Joint.C0 = initialC0
+local previewDodge = controls["Test Kai Dodge Animation"].config.Callback
+local beforeDisabledPreview = #playedTracks
+previewDodge()
+assert(#playedTracks == beforeDisabledPreview and weskerLabel.text == "Kai Dodges: enable the toggle before testing")
 local trailStart = #task.delayed
 weskerButton(true)
 assert(weskerLabel.text == "Kai Dodges: enabled | awaiting parry")
@@ -306,10 +310,23 @@ parry.OnClientEvent:Fire(nil, 2, false, nil)
 assert(#task.delayed == trailStart, "statuses and foreign or non-kind-2 parries cannot trigger")
 oldRally.Name, secondRally.Name = "OldRally", "OtherRally"
 assert(not player:FindFirstChild("SkillTree") and not statuses:FindFirstChild("RallyMana"), "test must not supply Rally")
+-- Preview works without a parry and does not move the player or flash.
+local previousVelocity = fxRoot.AssemblyLinearVelocity
+local previewCreated = #createdInstances
+fxRoot.Anchored = true
+previewDodge()
+local previewTrack = playedTracks[#playedTracks]
+assert(previewTrack.played and previewTrack.Priority == Enum.AnimationPriority.Action4 and weskerLabel.text == "Kai Dodges: test animation requested | no movement")
+assert(fxRoot.AssemblyLinearVelocity == previousVelocity and #createdInstances == previewCreated + 1, "preview must not move or create visual effects")
+previewDodge()
+assert(playedTracks[#playedTracks] == previewTrack, "busy preview does not queue")
+previewTrack.Stopped:Fire()
+fxRoot.Anchored = false
+trailStart = #task.delayed
 local createdBeforeDodge = #createdInstances
 parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 local firstTrack = playedTracks[#playedTracks]
-assert(firstTrack.played and firstTrack.speed == 1.6 and firstTrack.Priority == Enum.AnimationPriority.Action)
+assert(firstTrack.played and firstTrack.speed == 1.6 and firstTrack.Priority == Enum.AnimationPriority.Action4)
 assert(firstTrack.AnimationId == "rbxassetid://8796287850" or firstTrack.AnimationId == "rbxassetid://8796290290", "must use Kai GuyOld dodge assets")
 assert(r6Joint.C0 == initialC0, "must not modify Motor6D poses")
 local weskerFlash = createdInstances[createdBeforeDodge + 2]
@@ -350,11 +367,11 @@ parry.Name = "OldParry"
 remotes.ChildRemoved:Fire(parry)
 parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 assert(#task.delayed == afterRespawn, "removed parry event must be disconnected")
-local newParry = node("Parry", "UnreliableRemoteEvent")
+local newParry = node("Parry", "RemoteEvent")
 newParry.OnClientEvent = event()
 remotes:Add(newParry)
 newParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == afterRespawn + 9, "replacement parry event must reconnect")
+assert(#task.delayed == afterRespawn + 9, "replacement regular RemoteEvent must reconnect")
 task.delayed[afterRespawn + 1]()
 remotes.Name = "OldRemotes"
 storage.ChildRemoved:Fire(remotes)
@@ -440,6 +457,9 @@ ownAnimator.LoadAnimation = loadAnimation
 mockClock += 1
 replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 assert(fxRoot.AssemblyLinearVelocity.X == 50 and playedTracks[#playedTracks].played, "next trigger can retry")
+playedTracks[#playedTracks].Length = 0
+playedTracks[#playedTracks].Stopped:Fire()
+assert(weskerLabel.text == "Kai Dodges: animation not loaded | check rig or asset access")
 weskerButton(false)
 -- Reversible local appearance: unavailable templates, R15, sanitization,
 -- late descendants, respawn and original transparency restoration.

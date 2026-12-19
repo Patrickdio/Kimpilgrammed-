@@ -153,7 +153,7 @@ local CFrame = {
     Angles = function(x, y, z) return setmetatable({x = x, y = y, z = z}, cfMeta) end,
 }
 local TweenInfo = {new = function(duration) return {duration = duration} end}
-local Enum = {HumanoidDisplayDistanceType = {None = "None"}, AnimationPriority = {Action = "Action"}, Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}, HumanoidRigType = {R6 = "R6", R15 = "R15"}}
+local Enum = {HumanoidDisplayDistanceType = {None = "None"}, AnimationPriority = {Action = "Action", Action3 = "Action3", Action4 = "Action4"}, Material = {Neon = "Neon"}, HumanoidStateType = {Freefall = "Freefall", Running = "Running"}, HumanoidRigType = {R6 = "R6", R15 = "R15"}}
 local task = {threads = {}, delayed = {}}
 function task.delay(seconds, fn) table.insert(task.delayed, fn) end
 function task.spawn(fn)
