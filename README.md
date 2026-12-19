@@ -37,6 +37,12 @@ In Misc → **Quest Requests**, pick a quest from **Quest List** and press **Acc
 
 These controls send the `QuestStart` name argument used by NPC dialogs. They do not bypass server checks or prove eligibility: prerequisites, distance, quest limits, exclusive story choices, repeatable quest rules and current game changes may cause rejections or unexpected progression. **Bulk requests can permanently affect story or quest progress; review the list before confirming.** The controls do not complete or update objectives and have not been tested in-game.
 
+## CooldownRemover character markers
+
+The Misc **CooldownRemover** toggle locally removes direct character children named `Cooldown`, `ClientCooldown`, `Rolled`, `Morline`, `Dive`, `ExplosionCooldown`, `SwordCooldown`, `GunCooldown`, `CurseCooldown`, `ShieldCooldown`, `RogueCooldown`, `SummonerCooldown`, or `Detected`. It also checks direct children of the local Player for `CurseCooldown`, `ShieldCooldown`, and `RogueCooldown`, which the supplied code places there. It does not remove matching names from other players, nested objects, or the separate Statuses folder. It handles duplicate markers and a replaced character; turning it off stops removal but does not restore objects.
+
+These are client-side removals; the server may retain its own state, reject actions, or recreate markers. Removing `Detected` does not establish that enemy AI has lost track of you. `Rolled`, `Morline`, `Dive`, `Detected` and the various cooldowns can serve different purposes, so removal may also disrupt abilities or other mechanics. This change has not been tested in-game.
+
 ## Soaked water request (experimental)
 
 In Misc, **Keep Soaked (Experimental)** is off by default. While enabled, it sends the live `DrinkUp` remote every two seconds when the character is alive. The supplied game client sends this request once when entering water; it also changes its own swimming state separately. The helper does not create a fake status, change swimming state, or teleport into water. It reports requests sent and whether a `Soaked` status is visible in the player's live Statuses folder. A visible status might have another source, and sending a request does not prove the server accepted it.

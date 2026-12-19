@@ -1171,4 +1171,58 @@ do
     assert(not soaked.destroyed, "disable must not remove an existing status")
 end
 
+-- The character-marker remover covers existing/new markers, player markers, and respawns.
+do
+    local toggle = controls["CooldownRemover"].config.Callback
+    local oldCharacter = player.Character
+    local char = node("Tester", "Model")
+    player.Character = char
+    local names = {"Cooldown", "ClientCooldown", "Rolled", "Morline", "Dive", "ExplosionCooldown", "SwordCooldown", "GunCooldown", "CurseCooldown", "ShieldCooldown", "RogueCooldown", "SummonerCooldown", "Detected"}
+    local targets = {}
+    for _, name in ipairs(names) do table.insert(targets, char:Add(node(name, "BoolValue"))) end
+    local duplicate = char:Add(node("Detected", "BoolValue"))
+    local keep = char:Add(node("Unrelated", "BoolValue"))
+    local nested = char:Add(node("Nested", "Folder")):Add(node("Detected", "BoolValue"))
+    local status = statuses:Add(node("SwordCooldown", "BoolValue"))
+    local playerTargets = {}
+    for _, name in ipairs({"CurseCooldown", "ShieldCooldown", "RogueCooldown"}) do
+        table.insert(playerTargets, player:Add(node(name, "BoolValue")))
+    end
+    local playerDetected = player:Add(node("Detected", "BoolValue"))
+    local otherCharacter = node("Other", "Model")
+    local otherDetected = otherCharacter:Add(node("Detected", "BoolValue"))
+    toggle(true)
+    local first = task.threads[#task.threads]
+    assert(task.step(first) == 0)
+    for _, target in ipairs(targets) do assert(target.destroyed, target.Name .. " not removed") end
+    for _, target in ipairs(playerTargets) do assert(target.destroyed, target.Name .. " player marker not removed") end
+    assert(duplicate.destroyed and not keep.destroyed and not nested.destroyed and not status.destroyed and not playerDetected.destroyed and not otherDetected.destroyed)
+    local newMarker = char:Add(node("GunCooldown", "BoolValue"))
+    task.step(first)
+    assert(newMarker.destroyed)
+    local respawned = node("Tester", "Model")
+    local respawnMarker = respawned:Add(node("SummonerCooldown", "BoolValue"))
+    player.Character = respawned
+    task.step(first)
+    assert(respawnMarker.destroyed)
+    toggle(false)
+    local stoppedMarker = respawned:Add(node("Detected", "BoolValue"))
+    task.step(first)
+    assert(not stoppedMarker.destroyed)
+    toggle(true)
+    local stale = task.threads[#task.threads]
+    toggle(false)
+    toggle(true)
+    local current = task.threads[#task.threads]
+    task.step(stale)
+    assert(not stoppedMarker.destroyed, "stale worker must not resume after rapid toggles")
+    task.step(current)
+    assert(stoppedMarker.destroyed)
+    player.Character = nil
+    task.step(current) -- Missing character is safe.
+    toggle(false)
+    task.step(current)
+    player.Character = oldCharacter
+end
+
 print("Roblox mock integration checks passed")

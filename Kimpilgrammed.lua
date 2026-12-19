@@ -4253,55 +4253,51 @@ task.spawn(function()
     end
 end)
 
--- COOLDOWN REMOVER (Workspace)
-MiscTab:CreateSection("Cooldown Remover")
-
-MiscTab:CreateToggle({
-    Name = "CooldownRemover",
-    CurrentValue = false,
-    Flag = "AttackCDRemover",
-    Callback = function(Value)
-        AttackCDEnabled = Value
-        if Value then
-            Rayfield:Notify({Title = "CooldownRemover ON", Content = "Destroying Cooldown + ClientCooldown + Rolled in Workspace." .. LP.Name, Duration = 3})
-            task.spawn(function()
-                while AttackCDEnabled do
-                    pcall(function()
-                        local playerFolder = Workspace:FindFirstChild(LP.Name)
-                        if playerFolder then
-                            -- Destroy Cooldown
-                            local cd = playerFolder:FindFirstChild("Cooldown")
-                            if cd then cd:Destroy() end
-
-                            -- Destroy ClientCooldown
-                            local ccd = playerFolder:FindFirstChild("ClientCooldown")
-                            if ccd then ccd:Destroy() end
-
-                            -- Destroy Rolled
-                            local rd = playerFolder:FindFirstChild("Rolled")
-                            if rd then rd:Destroy() end
-
-                            -- Destroy Morline
-                            local ml = playerFolder:FindFirstChild("Morline")
-                            if ml then ml:Destroy() end
-
-                            -- Destroy Dive
-                            local dv = playerFolder:FindFirstChild("Dive")
-                            if dv then dv:Destroy() end
-
-                            -- Destroy ExplosionCooldown
-                            local ec = playerFolder:FindFirstChild("ExplosionCooldown")
-                            if ec then ec:Destroy() end
-                        end
-                    end)
-                    task.wait(0)
-                end
-            end)
-        else
-            Rayfield:Notify({Title = "CooldownRemover OFF", Content = "Stopped.", Duration = 3})
+-- COOLDOWN REMOVER (character and selected Player markers)
+do
+    local characterMarkers = {
+        Cooldown = true, ClientCooldown = true, Rolled = true,
+        Morline = true, Dive = true, ExplosionCooldown = true,
+        SwordCooldown = true, GunCooldown = true, CurseCooldown = true,
+        ShieldCooldown = true, RogueCooldown = true, SummonerCooldown = true,
+        Detected = true,
+    }
+    -- These three were also observed directly under Player, not just character.
+    local playerMarkers = {CurseCooldown = true, ShieldCooldown = true, RogueCooldown = true}
+    local generation = 0
+    local function removeMarkers(parent, names)
+        if not parent then return end
+        for _, child in ipairs(parent:GetChildren()) do
+            if names[child.Name] then child:Destroy() end
         end
-    end,
-})
+    end
+
+    MiscTab:CreateSection("Cooldown Remover")
+    MiscTab:CreateToggle({
+        Name = "CooldownRemover",
+        CurrentValue = false,
+        Flag = "AttackCDRemover",
+        Callback = function(Value)
+            AttackCDEnabled = Value
+            generation = generation + 1
+            local currentGeneration = generation
+            if Value then
+                Rayfield:Notify({Title = "CooldownRemover ON", Content = "Removing configured character and Player markers locally.", Duration = 3})
+                task.spawn(function()
+                    while AttackCDEnabled and generation == currentGeneration do
+                        pcall(function()
+                            removeMarkers(LP.Character or Workspace:FindFirstChild(LP.Name), characterMarkers)
+                            removeMarkers(LP, playerMarkers)
+                        end)
+                        task.wait(0)
+                    end
+                end)
+            else
+                Rayfield:Notify({Title = "CooldownRemover OFF", Content = "Stopped; removed markers are not restored.", Duration = 3})
+            end
+        end,
+    })
+end
 
 -- PLAYER INSPECTOR
 MiscTab:CreateSection("Player Inspector")
