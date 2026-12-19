@@ -97,6 +97,14 @@ The God Mode controls cycle the selected **Roll Variants** using a single worker
 
 The delay input accepts 0.05–5 seconds. The legacy Kiramisu+Dancer preset uses 0.32 seconds and takes precedence if both toggles are enabled; it does not check for equipment. Turning off one toggle leaves the loop running if the other is on. The storm-boot and Morline actions require contextual movement or hit data and are not included. Server validation, cooldowns, latency and attacks that bypass dodge can still cause damage; continuous invincibility is not guaranteed.
 
+### IFrame Half-Timing Roll (Experimental)
+
+This separate, off-by-default toggle tries a normal `Roll` remote request without checking for Kiramisu or Dancer. It then polls direct `IFrame` BoolValues on your character every 0.05 seconds. For each newly observed marker with a numeric `Length` attribute between 0.05 and 5 seconds, it requests another normal roll at approximately half that length from when the marker was first observed. It sends at most one half-window request per marker, limits requests to at least 0.1 seconds apart, and retries a seed request once per second when no usable marker is pending. A missing character, dead Humanoid or missing Roll remote pauses requests. It does not create, extend or delete any IFrames, equip items, or reproduce normal roll movement.
+
+**This is an unverified timing experiment, not a replacement for the equipment interaction.** IFrames from parries or other sources can trigger it too; the code cannot tell what created a marker or how much time was already left when first observed. Replication, late attributes, polling, server validation and short-lived or local-only markers can cause missed or late requests. A sent request does not confirm a successful roll or invulnerability, and some attacks bypass ordinary i-frames. The server's Roll handler and the complete Kiramisu effect were not available in the reference. This has not been tested in-game.
+
+While this mode is enabled, the two fixed-delay God Mode loops are paused to avoid overlapping requests. If either remains enabled when this mode is turned off, that fixed-delay loop resumes; turn those toggles off too if you want all roll requests to stop. This experimental mode always requests a normal roll and ignores the Roll Variants selection.
+
 ## Auto Parry timing
 
 Auto Parry repeatedly sends block and release commands; it does not detect an incoming attack. **Parry Hold** is the base time between press and release (0.01–1 second), and **Parry Gap** is the delay before the next press (0.03–1 second). The defaults are 0.01 and 0.05 seconds. Changes apply to subsequent waits, and disabling Auto Parry sends a release.

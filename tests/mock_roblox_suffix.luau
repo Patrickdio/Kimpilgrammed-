@@ -1241,4 +1241,89 @@ do
     player.Character, player.GetMouse, SelectedArrows = oldCharacter, oldGetMouse, oldArrows
 end
 
+-- Half-IFrame timing observes markers rather than fabricating them or equipment.
+do
+    local toggle = controls["IFrame Half-Timing Roll (Experimental)"].config.Callback
+    local label = labels["IFrame timing: disabled"]
+    local oldCharacter = player.Character
+    local char = node("TimingCharacter", "Model")
+    local human = char:Add(node("Humanoid", "Humanoid"))
+    human.Health = 100
+    player.Character = char
+    local remote = replacementRemotes:Add(node("Roll", "RemoteEvent"))
+    local calls = {}
+    function remote:FireServer(...) table.insert(calls, table.pack(...)) end
+    controls["Roll Variants (Multi-Select)"].config.Callback({"Normal"})
+    toggleRoll(true)
+    local fixed = task.threads[#task.threads]
+    toggle(true)
+    local worker = task.threads[#task.threads]
+    task.step(fixed)
+    assert(#calls == 0, "adaptive mode must stop the existing fixed worker")
+    assert(task.step(worker) == 0.05 and #calls == 1 and calls[1].n == 0)
+    assert(label.text == "IFrame timing: roll requested; waiting for marker")
+    local marker = char:Add(node("IFrame", "BoolValue"))
+    marker:SetAttribute("Length", 0.4)
+    mockClock += 0.05
+    task.step(worker) -- first observation
+    mockClock += 0.19
+    task.step(worker)
+    assert(#calls == 1, "must not fire before half the observed Length")
+    mockClock += 0.02
+    task.step(worker)
+    assert(#calls == 2 and calls[2].n == 0 and label.text == "IFrame timing: half-window roll requested")
+    mockClock += 0.3
+    task.step(worker)
+    assert(#calls == 2, "each marker is used only once")
+    marker.Parent = nil
+    table.remove(char.children, table.find(char.children, marker))
+    mockClock += 0.8
+    task.step(worker)
+    assert(#calls == 3, "if no new marker is observed, the seed request is retried at most once per second")
+    local missingLength = char:Add(node("IFrame", "BoolValue"))
+    mockClock += 0.05
+    task.step(worker)
+    assert(#calls == 3)
+    missingLength:SetAttribute("Length", 0.4)
+    mockClock += 0.21
+    task.step(worker)
+    assert(#calls == 4, "late attributes use the observation time")
+    remote.Name = "MissingRoll"
+    mockClock += 2
+    task.step(worker)
+    assert(#calls == 4 and label.text == "IFrame timing: Roll remote unavailable")
+    remote.Name = "Roll"
+    human.Health = 0
+    task.step(worker)
+    assert(#calls == 4 and label.text == "IFrame timing: waiting for living character")
+    local nextChar = node("Respawn", "Model")
+    local nextHuman = nextChar:Add(node("Humanoid", "Humanoid"))
+    nextHuman.Health = 100
+    player.Character = nextChar
+    task.step(worker)
+    assert(#calls == 5, "respawn starts a fresh seed request")
+    toggle(false)
+    local resumed = task.threads[#task.threads]
+    local before = #calls
+    task.step(worker)
+    assert(#calls == before and label.text == "IFrame timing: disabled")
+    task.step(resumed)
+    assert(#calls == before + 1, "fixed loop resumes if still toggled on")
+    toggleRoll(false)
+    task.step(resumed)
+    toggle(true)
+    local stale = task.threads[#task.threads]
+    toggle(false)
+    toggle(true)
+    local latest = task.threads[#task.threads]
+    local count = #calls
+    task.step(stale)
+    assert(#calls == count, "stale adaptive worker must stop")
+    task.step(latest)
+    assert(#calls == count + 1)
+    toggle(false)
+    task.step(latest)
+    player.Character = oldCharacter
+end
+
 print("Roblox mock integration checks passed")

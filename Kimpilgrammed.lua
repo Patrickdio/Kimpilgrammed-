@@ -1280,6 +1280,7 @@ local DepositEnabled = false
 local GodModeEnabled = false
 local GodModeDelay = 0.325
 local GodModeKiraEnabled = false
+local AdaptiveRollEnabled = false
 local RollLoopGeneration = 0
 local SelectedRollVariants = {"Normal", "Dive"}
 local RollVariantIndex = 1
@@ -2409,7 +2410,7 @@ local RollVariantSenders = {
 local function RestartRollLoop()
     RollLoopGeneration += 1
     local generation = RollLoopGeneration
-    if not GodModeEnabled and not GodModeKiraEnabled then return end
+    if AdaptiveRollEnabled or (not GodModeEnabled and not GodModeKiraEnabled) then return end
     task.spawn(function()
         while generation == RollLoopGeneration and (GodModeEnabled or GodModeKiraEnabled) do
             local remote = GetRemote("Roll")
@@ -2480,7 +2481,7 @@ MainTab:CreateToggle({
             if not GetRemote("Roll") then
                 Rayfield:Notify({Title = "God Mode", Content = "Roll remote unavailable; waiting for it.", Duration = 3})
             end
-            Rayfield:Notify({Title = "Roll Loop ON", Content = "Cycling selected variants; invincibility is not guaranteed.", Duration = 4})
+            Rayfield:Notify({Title = "Roll Loop ON", Content = AdaptiveRollEnabled and "IFrame timing is active; fixed-delay loop is paused." or "Cycling selected variants; invincibility is not guaranteed.", Duration = 4})
         else
             Rayfield:Notify({Title = "Roll Loop", Content = GodModeKiraEnabled and "Kiramisu preset is still active." or "Stopped.", Duration = 3})
         end
@@ -2500,12 +2501,83 @@ MainTab:CreateToggle({
             if not GetRemote("Roll") then
                 Rayfield:Notify({Title = "God Mode", Content = "Roll remote unavailable; waiting for it.", Duration = 3})
             end
-            Rayfield:Notify({Title = "Roll Loop", Content = "Kiramisu preset: 0.32s delay. Invincibility is not guaranteed.", Duration = 4})
+            Rayfield:Notify({Title = "Roll Loop", Content = AdaptiveRollEnabled and "IFrame timing is active; Kiramisu preset is paused." or "Kiramisu preset: 0.32s delay. Invincibility is not guaranteed.", Duration = 4})
         else
             Rayfield:Notify({Title = "Roll Loop", Content = GodModeEnabled and "Normal preset is still active." or "Stopped.", Duration = 3})
         end
     end,
 })
+
+-- Experimental timing only: observing a replicated marker and sending a normal
+-- Roll request cannot establish that the server accepted a roll or its i-frames.
+do
+    local generation = 0
+    local status = MainTab:CreateLabel("IFrame timing: disabled")
+    MainTab:CreateToggle({
+        Name = "IFrame Half-Timing Roll (Experimental)",
+        CurrentValue = false,
+        Flag = "IFrameHalfTimingRoll",
+        Callback = function(value)
+            AdaptiveRollEnabled = value == true
+            generation += 1
+            local token = generation
+            RestartRollLoop() -- Pause fixed-delay modes; resume them on disable.
+            if not AdaptiveRollEnabled then
+                status:Set("IFrame timing: disabled")
+                return
+            end
+            status:Set("IFrame timing: waiting for character")
+            task.spawn(function()
+                local character, seen = nil, {}
+                local nextSeed, nextAllowed = 0, 0
+                while AdaptiveRollEnabled and generation == token do
+                    local now = os.clock()
+                    local current = LP.Character
+                    if current ~= character then
+                        character, seen = current, {}
+                        nextSeed, nextAllowed = now, now
+                    end
+                    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                    local remote = GetRemote("Roll")
+                    if not humanoid or humanoid.Health <= 0 then
+                        status:Set("IFrame timing: waiting for living character")
+                    elseif not remote then
+                        status:Set("IFrame timing: Roll remote unavailable")
+                    else
+                        local due, pending = nil, false
+                        for _, marker in ipairs(character:GetChildren()) do
+                            if marker.Name == "IFrame" and marker:IsA("BoolValue") then
+                                local entry = seen[marker]
+                                if not entry then
+                                    entry = {observed = now, done = false}
+                                    seen[marker] = entry
+                                end
+                                local length = marker:GetAttribute("Length")
+                                if not entry.done and type(length) == "number" and length == length and length >= 0.05 and length <= 5 then
+                                    local deadline = entry.observed + length * 0.5
+                                    if now >= deadline then due = due or entry else pending = true end
+                                end
+                            end
+                        end
+                        -- Keep only currently parented instances; different IFrames may overlap.
+                        for marker in pairs(seen) do
+                            if marker.Parent ~= character then seen[marker] = nil end
+                        end
+                        if now >= nextAllowed and (due or (not pending and now >= nextSeed)) then
+                            local ok = pcall(function() remote:FireServer() end)
+                            if due and ok then due.done = true end
+                            nextAllowed = now + 0.1
+                            nextSeed = now + 1
+                            status:Set(ok and (due and "IFrame timing: half-window roll requested" or "IFrame timing: roll requested; waiting for marker") or "IFrame timing: request failed; retrying")
+                        end
+                    end
+                    task.wait(0.05)
+                end
+            end)
+            Rayfield:Notify({Title = "IFrame timing", Content = "Experimental roll requests only; server i-frames are not guaranteed.", Duration = 5})
+        end,
+    })
+end
 
 -- AUTO PARRY
 -- A repeating block pulse is not synchronized to incoming attacks. Network
