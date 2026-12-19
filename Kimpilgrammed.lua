@@ -1267,7 +1267,6 @@ local ArrowIndex = 1
 local SelectedMode = "Assist [NPC]"
 local ShootDelay = 0
 local CurrentTargetName = "None"
-local KaiDodgeEnabled = false
 local CooldownRemoverConnection = nil
 local CooldownStatusConnection = nil
 local CooldownToggleEnabled = false
@@ -1737,48 +1736,6 @@ task.spawn(function()
     end
 end)
 
-MainTab:CreateSection("Kai Dodges")
-
-MainTab:CreateToggle({
-    Name = "Kai Dodges",
-    CurrentValue = false,
-    Flag = "KaiDodge",
-    Callback = function(Value)
-        KaiDodgeEnabled = Value
-        if KaiDodgeEnabled then
-            task.spawn(function()
-                local dodgeIndex = 1
-                local warned = false
-                while KaiDodgeEnabled do
-                    local mobs = ReplicatedStorage:FindFirstChild("Mobs")
-                    local kai = mobs and mobs:FindFirstChild("Kai GuyOld")
-                    local animation = kai and kai:FindFirstChild(dodgeIndex == 1 and "Dodge1" or "Dodge2")
-                    local char = LP.Character
-                    local hum = char and char:FindFirstChildOfClass("Humanoid")
-                    local animator = hum and hum:FindFirstChildOfClass("Animator")
-                    if animator and animation and animation:IsA("Animation") then
-                        warned = false
-                        dodgeIndex = dodgeIndex == 1 and 2 or 1
-                        local ok, track = pcall(function() return animator:LoadAnimation(animation) end)
-                        if ok and track then
-                            track:Play()
-                            track.Stopped:Wait()
-                        else
-                            task.wait(0.1)
-                        end
-                    else
-                        if not animation and not warned then
-                            Rayfield:Notify({Title = "Kai Dodges", Content = "Dodge animation unavailable; waiting for it.", Duration = 3})
-                            warned = true
-                        end
-                        task.wait(0.1)
-                    end
-                end
-            end)
-        end
-    end,
-})
-
 -- ACCESSORIES
 MainTab:CreateSection("Accessories")
 
@@ -2086,7 +2043,7 @@ MainTab:CreateButton({
     end,
 })
 
--- WESKER DODGE: Kai GuyOld animation and local afterimages on combat triggers.
+-- KAI DODGES: Kai GuyOld animation, movement and local effects on parries.
 -- This does not create server-side invulnerability or send an ability request.
 do
     local CONFIG = {
@@ -2101,16 +2058,13 @@ do
         AnimationSpeed = 1.6,
         AnimationTimeout = 2.5,
     }
-    MainTab:CreateSection("Wesker Dodge")
-    local label = MainTab:CreateLabel("Wesker Dodge: disabled")
+    MainTab:CreateSection("Kai Dodges")
+    local label = MainTab:CreateLabel("Kai Dodges: disabled")
     local enabled, busy, pending, generation = false, false, false, 0
     local flashesEnabled, nextFlash, activeFlash = true, 0, nil
-    local folderConnection, folderRemovedConnection, addedConnection, removedConnection, characterConnection
-    local valueConnection, watchedStatus, lastValue
-    local watchedFolder
+    local characterConnection
     local remoteFolder, parryRemote, parryConnection
     local remoteAddedConnection, remoteRemovedConnection, storageAddedConnection, storageRemovedConnection
-    local lastStatusEvent, lastParryEvent
     local visuals = {}
     local activeTrack, activeAnimation, trackConnection
     local slashEnabled, slashConnection, slashElapsed = false, nil, 0
@@ -2144,7 +2098,7 @@ do
         local lighting = game:GetService("Lighting")
         if not lighting then return end
         local effect = Instance.new("ColorCorrectionEffect")
-        effect.Name = "KimpilWeskerFlash"
+        effect.Name = "KimpilKaiDodgeFlash"
         effect.TintColor = Color3.fromRGB(255, 230, 210)
         effect.Brightness = 0.16
         effect.Contrast = 0.1
@@ -2167,7 +2121,7 @@ do
         local camera = Workspace.CurrentCamera
         if not camera then return end
         local folder = Instance.new("Folder")
-        folder.Name = "KimpilWeskerAfterimage"
+        folder.Name = "KimpilKaiDodgeAfterimage"
         folder.Parent = camera
         visuals[folder] = true
         task.delay(CONFIG.FadeTime, function()
@@ -2201,14 +2155,14 @@ do
     local function dodge(threatDirection)
         if busy then
             if threatDirection then return end -- Never replay a stale predicted slash.
-            pending = true -- Coalesce bursts of refreshes into one follow-up pose.
+            pending = true -- Coalesce bursts of parries into one follow-up pose.
             return
         end
         local character = LP.Character
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         local root = character and character:FindFirstChild("HumanoidRootPart")
         if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") or root.Anchored then
-            label:Set("Wesker Dodge: waiting for a living character")
+            label:Set("Kai Dodges: waiting for a living character")
             return
         end
         clearEffects()
@@ -2253,51 +2207,24 @@ do
                 end
             end)
             local flashOk, flashError = pcall(flash)
-            if not flashOk then warn("Wesker flash failed:", flashError) end
+            if not flashOk then warn("Kai flash failed:", flashError) end
             local velocity = root.AssemblyLinearVelocity
             root.AssemblyLinearVelocity = Vector3.new(direction.X * CONFIG.DashSpeed, velocity.Y, direction.Z * CONFIG.DashSpeed)
             for index = 0, math.floor((CONFIG.Duration - 0.001) / CONFIG.TrailInterval) do
                 task.delay(index * CONFIG.TrailInterval, function()
                     if enabled and generation == token and LP.Character == character then
                         local success, message = pcall(afterimage, character)
-                        if not success then warn("Wesker afterimage failed:", message) end
+                        if not success then warn("Kai afterimage failed:", message) end
                     end
                 end)
             end
         end)
-        if ok then label:Set("Wesker Dodge: triggered | local visuals, i-frames unconfirmed")
+        if ok then label:Set("Kai Dodges: triggered | local visuals, i-frames unconfirmed")
         else
             clearEffects()
-            label:Set("Wesker Dodge: Kai GuyOld animation unavailable")
-            warn("Wesker Dodge failed:", err)
+            label:Set("Kai Dodges: Kai GuyOld animation unavailable")
+            warn("Kai Dodges failed:", err)
         end
-    end
-
-    -- Match one status event with one parry event in either arrival order.
-    -- Same-source events remain distinct; close unrelated cross-source events
-    -- may still be merged because the server does not provide an event ID.
-    local function observe(source)
-        local now = os.clock()
-        if source == "status" then
-            if lastParryEvent and now - lastParryEvent <= 0.2 then
-                lastParryEvent = nil
-                return
-            end
-            lastStatusEvent = now
-        else
-            if lastStatusEvent and now - lastStatusEvent <= 0.2 then
-                lastStatusEvent = nil
-                return
-            end
-            lastParryEvent = now
-        end
-        dodge()
-    end
-
-    local function hasRally()
-        local tree = LP:FindFirstChild("SkillTree")
-        if tree and tree:FindFirstChild("Rally") then return true end
-        return watchedStatus and type(watchedStatus.Value) == "number" and watchedStatus.Value > 0
     end
 
     local function updateParryRemote()
@@ -2307,8 +2234,8 @@ do
         parryConnection, parryRemote = nil, remote
         if remote then
             parryConnection = remote.OnClientEvent:Connect(function(_, kind, _, character)
-                if enabled and kind == 2 and character ~= nil and character == LP.Character and hasRally() then
-                    observe("parry")
+                if enabled and kind == 2 and character ~= nil and character == LP.Character then
+                    dodge()
                 end
             end)
         end
@@ -2402,15 +2329,15 @@ do
                 if slashElapsed < 0.08 then return end
                 slashElapsed = 0
                 local ok, err = pcall(scanThiefSlashes)
-                if not ok then warn("Wesker slash sensor failed:", err) end
+                if not ok then warn("Kai slash sensor failed:", err) end
             end)
         end
     end
 
     MainTab:CreateToggle({
-        Name = "Wesker Thief Slash Prediction (experimental)",
+        Name = "Kai Thief Slash Prediction (experimental)",
         CurrentValue = false,
-        Flag = "WeskerThiefSlashPrediction",
+        Flag = "KaiThiefSlashPrediction",
         Callback = function(value)
             slashEnabled = value == true
             updateSlashSensor()
@@ -2418,9 +2345,9 @@ do
     })
 
     MainTab:CreateToggle({
-        Name = "Wesker Dodge Flash",
+        Name = "Kai Dodge Flash",
         CurrentValue = true,
-        Flag = "WeskerDodgeFlash",
+        Flag = "KaiDodgeFlash",
         Callback = function(value)
             flashesEnabled = value == true
             if not flashesEnabled and activeFlash then
@@ -2431,46 +2358,17 @@ do
         end,
     })
 
-    local function watchStatus(status, trigger)
-        Disconnect(valueConnection)
-        valueConnection, watchedStatus, lastValue = nil, nil, nil
-        if not status or not status:IsA("ValueBase") or type(status.Value) ~= "number" then return end
-        watchedStatus, lastValue = status, status.Value
-        valueConnection = status.Changed:Connect(function()
-            if not enabled or watchedStatus ~= status then return end
-            local value = status.Value
-            if type(value) ~= "number" then return end
-            local refreshed = value > lastValue
-            lastValue = value
-            if refreshed then observe("status") end
-        end)
-        if trigger then observe("status") end
-    end
-
-    local function watch(folder)
-        Disconnect(folderConnection)
-        Disconnect(folderRemovedConnection)
-        watchStatus(nil, false)
-        folderConnection, folderRemovedConnection, watchedFolder = nil, nil, folder
-        if folder then
-            watchStatus(folder:FindFirstChild("RallyMana"), false)
-            folderConnection = folder.ChildAdded:Connect(function(child)
-                if enabled and child.Name == "RallyMana" then watchStatus(child, true) end
-            end)
-            folderRemovedConnection = folder.ChildRemoved:Connect(function(child)
-                if child == watchedStatus then watchStatus(nil, false) end
-            end)
-        end
-    end
-    MainTab:CreateButton({
-        Name = "Wesker Dodge",
-        Callback = function()
-            enabled = not enabled
+    MainTab:CreateToggle({
+        Name = "Kai Dodges",
+        CurrentValue = false,
+        Flag = "KaiDodge",
+        Callback = function(value)
+            local requested = value == true
+            if enabled == requested then return end
+            enabled = requested
             if enabled then
-                label:Set("Wesker Dodge: enabled | awaiting RallyMana")
-                watch(LP:FindFirstChild("Statuses"))
+                label:Set("Kai Dodges: enabled | awaiting parry")
                 updateSlashSensor()
-                lastStatusEvent, lastParryEvent = nil, nil
                 watchRemoteFolder(ReplicatedStorage:FindFirstChild("Remotes"))
                 storageAddedConnection = ReplicatedStorage.ChildAdded:Connect(function(child)
                     if child.Name == "Remotes" then watchRemoteFolder(child) end
@@ -2478,37 +2376,23 @@ do
                 storageRemovedConnection = ReplicatedStorage.ChildRemoved:Connect(function(child)
                     if child == remoteFolder then watchRemoteFolder(nil) end
                 end)
-                addedConnection = LP.ChildAdded:Connect(function(child)
-                    if child.Name == "Statuses" then watch(child) end
-                end)
-                removedConnection = LP.ChildRemoved:Connect(function(child)
-                    if child == watchedFolder then watch(nil) end
-                end)
                 characterConnection = LP.CharacterAdded:Connect(function()
                     clearEffects()
                     seenSlash = setmetatable({}, {__mode = "k"})
-                    lastStatusEvent, lastParryEvent = nil, nil
-                    label:Set("Wesker Dodge: enabled | awaiting RallyMana")
+                    label:Set("Kai Dodges: enabled | awaiting parry")
                 end)
             else
                 updateSlashSensor()
-                Disconnect(folderConnection)
-                Disconnect(folderRemovedConnection)
                 Disconnect(remoteAddedConnection)
                 Disconnect(remoteRemovedConnection)
                 Disconnect(parryConnection)
                 Disconnect(storageAddedConnection)
                 Disconnect(storageRemovedConnection)
-                remoteFolder, parryRemote, parryConnection = nil, nil, nil
-                remoteAddedConnection, remoteRemovedConnection, storageAddedConnection, storageRemovedConnection = nil, nil, nil, nil
-                lastStatusEvent, lastParryEvent = nil, nil
-                watchStatus(nil, false)
-                Disconnect(addedConnection)
-                Disconnect(removedConnection)
                 Disconnect(characterConnection)
-                folderConnection, folderRemovedConnection, addedConnection, removedConnection, characterConnection, watchedFolder = nil, nil, nil, nil, nil, nil
+                remoteFolder, parryRemote, parryConnection = nil, nil, nil
+                remoteAddedConnection, remoteRemovedConnection, storageAddedConnection, storageRemovedConnection, characterConnection = nil, nil, nil, nil, nil
                 clearEffects()
-                label:Set("Wesker Dodge: disabled")
+                label:Set("Kai Dodges: disabled")
             end
         end,
     })

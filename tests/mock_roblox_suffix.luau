@@ -5,7 +5,7 @@ end
 for _, name in ipairs({"Use Aimed Skill on Nearest Mob", "Aimed Skill Slot", "Enable Fall Collision Experiment", "Fall Collision Burst", "Auto Cuckoo Rush on Judgement Highlight (Experimental)", "Test Cuckoo Rush Request Once", "Cuckoo Rush Start on Basic Swing (Fallback)", "Cuckoo Rush Repeat Seconds", "Cuckoo Rush First Request Delay", "Attack Warning Assistant"}) do
     assert(not controls[name], "removed combat control must not be created: " .. name)
 end
-assert(controls["Wesker Dodge"] and controls["Auto Parry"] and controls["NPC Outfit Finder"] and controls["God Mode"], "other controls must remain available")
+assert(controls["Kai Dodges"] and not controls["Wesker Dodge"] and controls["Auto Parry"] and controls["NPC Outfit Finder"] and controls["God Mode"], "other controls must remain available")
 assert(#ArrowList == 0 and #SelectedArrows == 0, "missing Arrows should not block startup")
 assert(controls["Arrow Type (Multi-Select)"].config.Options[1] == "None Found")
 local arrows = storage:Add(node("Arrows", "Folder"))
@@ -268,9 +268,10 @@ StopMultiCooldownRemover()
 local laterTechnique = statuses:Add(node("TechniqueCooldown", "Folder"))
 assert(not laterTechnique.destroyed)
 
--- Wesker uses Kai GuyOld's real animation assets, not procedural joint edits.
-local weskerButton = controls["Wesker Dodge"].config.Callback
-local weskerLabel = labels["Wesker Dodge: disabled"]
+-- Kai Dodges now combines the Kai GuyOld assets, movement and effects, triggered
+-- only by a local kind-2 parry (or the separately enabled slash predictor).
+local weskerButton = controls["Kai Dodges"].config.Callback
+local weskerLabel = labels["Kai Dodges: disabled"]
 local ownAnimator = ownHumanoid:Add(node("Animator", "Animator"))
 local playedTracks = {}
 function ownAnimator:LoadAnimation(animation)
@@ -291,130 +292,70 @@ local r6Joint = fxTorso:Add(node("RootJoint", "Motor6D"))
 local initialC0 = CFrame.Angles(0, 0, 0)
 r6Joint.C0 = initialC0
 local trailStart = #task.delayed
-weskerButton()
-assert(weskerLabel.text == "Wesker Dodge: enabled | awaiting RallyMana")
-assert(#task.delayed == trailStart, "existing status must not trigger")
-statuses:Add(node("RallyRegen", "IntValue"))
-oldRally.Value = 2
-oldRally.Changed:Fire(2)
-assert(#task.delayed == trailStart, "other statuses and decay must not trigger")
+weskerButton(true)
+assert(weskerLabel.text == "Kai Dodges: enabled | awaiting parry")
+local parry = node("Parry", "UnreliableRemoteEvent")
+parry.OnClientEvent = event()
+remotes:Add(parry)
+local secondRally = statuses:Add(node("RallyMana", "IntValue"))
+oldRally.Value = 5
+oldRally.Changed:Fire(5)
+parry.OnClientEvent:Fire(nil, 1, false, fxCharacter)
+parry.OnClientEvent:Fire(nil, 2, false, node("OtherCharacter", "Model"))
+parry.OnClientEvent:Fire(nil, 2, false, nil)
+assert(#task.delayed == trailStart, "statuses and foreign or non-kind-2 parries cannot trigger")
+oldRally.Name, secondRally.Name = "OldRally", "OtherRally"
+assert(not player:FindFirstChild("SkillTree") and not statuses:FindFirstChild("RallyMana"), "test must not supply Rally")
 local createdBeforeDodge = #createdInstances
-oldRally.Value = 3
-oldRally.Changed:Fire(3)
+parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 local firstTrack = playedTracks[#playedTracks]
 assert(firstTrack.played and firstTrack.speed == 1.6 and firstTrack.Priority == Enum.AnimationPriority.Action)
 assert(firstTrack.AnimationId == "rbxassetid://8796287850" or firstTrack.AnimationId == "rbxassetid://8796290290", "must use Kai GuyOld dodge assets")
 assert(r6Joint.C0 == initialC0, "must not modify Motor6D poses")
 local weskerFlash = createdInstances[createdBeforeDodge + 2]
-assert(weskerFlash.Name == "KimpilWeskerFlash" and weskerFlash.Parent == lighting)
-controls["Wesker Dodge Flash"].config.Callback(false)
+assert(weskerFlash.Name == "KimpilKaiDodgeFlash" and weskerFlash.Parent == lighting)
+controls["Kai Dodge Flash"].config.Callback(false)
 assert(weskerFlash.destroyed, "disabling flashes removes active flash")
-controls["Wesker Dodge Flash"].config.Callback(true)
+controls["Kai Dodge Flash"].config.Callback(true)
 assert(fxRoot.AssemblyLinearVelocity.X == 50 and fxRoot.AssemblyLinearVelocity.Y == -4 and fxRoot.AssemblyLinearVelocity.Z == 0)
 assert(#task.delayed == trailStart + 10, "watchdog, flash, and eight trail frames")
 task.delayed[trailStart + 3]()
 local weskerFolder = createdInstances[#createdInstances]
-assert(weskerFolder.Name == "KimpilWeskerAfterimage" and weskerFolder.Parent == workspace.CurrentCamera)
+assert(weskerFolder.Name == "KimpilKaiDodgeAfterimage" and weskerFolder.Parent == workspace.CurrentCamera)
 assert(clonedParts[#clonedParts].Anchored and not clonedParts[#clonedParts].CanCollide)
 local delayedCount = #task.delayed
-oldRally.Value = 1
-oldRally.Changed:Fire(1)
-oldRally.Value = 3
-oldRally.Changed:Fire(3)
-assert(#task.delayed == delayedCount, "refresh while animating should be queued")
+oldRally.Value = 9
+oldRally.Changed:Fire(9)
+parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+assert(#task.delayed == delayedCount, "parries while animating should be coalesced")
 firstTrack.Stopped:Fire()
-assert(firstTrack.destroyed and #task.delayed == delayedCount + 9, "completion should start queued animation")
+assert(firstTrack.destroyed and #task.delayed == delayedCount + 9, "completion starts one queued animation")
 local secondTrack = playedTracks[#playedTracks]
 task.delayed[delayedCount + 1]()
 assert(secondTrack.stopped and secondTrack.destroyed, "watchdog stops stalled animation")
-controls["Wesker Dodge Flash"].config.Callback(false)
-mockClock += 1
+controls["Kai Dodge Flash"].config.Callback(false)
 ownHumanoid.RigType = Enum.HumanoidRigType.R15
 ownHumanoid.MoveDirection = vector(0, 0, 0)
-oldRally.Value = 1
-oldRally.Changed:Fire(1)
-oldRally.Value = 3
-oldRally.Changed:Fire(3)
+parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 local r15Track = playedTracks[#playedTracks]
 assert(r15Track.played and fxRoot.AssemblyLinearVelocity.Z == 50 and fxRoot.AssemblyLinearVelocity.Y == -4, "R15 requests the same asset and backward fallback")
-weskerButton()
-assert(r15Track.stopped and r15Track.destroyed and r6Joint.C0 == initialC0 and weskerFolder.destroyed, "disable stops animation and cleans visuals")
-local disabledCount = #task.delayed
-oldRally.Value = 1
-oldRally.Changed:Fire(1)
-oldRally.Value = 3
-oldRally.Changed:Fire(3)
-assert(#task.delayed == disabledCount, "disabled listener cannot trigger")
-weskerButton()
-player.ChildRemoved:Fire(statuses)
-oldRally.Value = 1
-oldRally.Changed:Fire(1)
-oldRally.Value = 3
-oldRally.Changed:Fire(3)
-assert(#task.delayed == disabledCount, "removed status folder must disconnect")
-local replacementStatuses = player:Add(node("Statuses", "Folder"))
-local newRally = replacementStatuses:Add(node("RallyMana", "IntValue"))
-assert(#task.delayed == disabledCount + 9, "new status folder must be watched")
-local respawnTrack = playedTracks[#playedTracks]
 player.CharacterAdded:Fire(fxCharacter)
-assert(respawnTrack.stopped and respawnTrack.destroyed, "respawn stops active animation")
-replacementStatuses.ChildRemoved:Fire(newRally)
+assert(r15Track.stopped and r15Track.destroyed and weskerFolder.destroyed, "respawn cleans up active animation and effects")
 local afterRespawn = #task.delayed
-newRally.Value = 2
-newRally.Changed:Fire(2)
-assert(#task.delayed == afterRespawn, "removed status must disconnect")
-weskerButton()
-
--- The unreliable parry event supplements status refreshes, matching one event
--- in either order while leaving distinct parries eligible for another pose.
-statuses.Name, replacementStatuses.Name = "OldStatuses", "OldStatuses2"
-mockClock += 1
-weskerButton()
-local parry = node("Parry", "UnreliableRemoteEvent")
-parry.OnClientEvent = event()
-remotes:Add(parry)
-local hybridStart = #task.delayed
-parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == hybridStart, "parry without Rally or active status must not trigger")
-local tree = player:Add(node("SkillTree", "Folder"))
-tree:Add(node("Rally", "IntValue"))
-parry.OnClientEvent:Fire(nil, 1, false, fxCharacter)
-parry.OnClientEvent:Fire(nil, 2, false, respawned)
-parry.OnClientEvent:Fire(nil, 2, false, nil)
-assert(#task.delayed == hybridStart, "only a local character's kind-2 parry qualifies")
-parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == hybridStart + 9, "qualifying parry should trigger even before the status is replicated")
-local freshStatuses = player:Add(node("Statuses", "Folder"))
-local freshRally = freshStatuses:Add(node("RallyMana", "IntValue"))
-assert(#task.delayed == hybridStart + 9, "status following the parry should be deduplicated")
-task.delayed[hybridStart + 1]()
-assert(#task.delayed == hybridStart + 9, "deduplication must not queue a second pose")
-mockClock += 1
-local statusFirstStart = #task.delayed
-freshRally.Value = 3
-freshRally.Changed:Fire(3)
-parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-task.delayed[statusFirstStart + 1]()
-assert(#task.delayed == statusFirstStart + 9, "parry after status must also deduplicate")
-mockClock += 1
-local twoParries = #task.delayed
-parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-task.delayed[twoParries + 1]()
-assert(#task.delayed == twoParries + 18, "distinct same-source parries should queue a follow-up pose")
-task.delayed[twoParries + 10]()
+oldRally.Value = 10
+oldRally.Changed:Fire(10)
+assert(#task.delayed == afterRespawn, "Rally changes never trigger")
 parry.Name = "OldParry"
 remotes.ChildRemoved:Fire(parry)
-local beforeReplace = #task.delayed
 parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == beforeReplace, "removed parry event must be disconnected")
+assert(#task.delayed == afterRespawn, "removed parry event must be disconnected")
 local newParry = node("Parry", "UnreliableRemoteEvent")
 newParry.OnClientEvent = event()
 remotes:Add(newParry)
-mockClock += 1
 newParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == beforeReplace + 9, "replacement parry event must reconnect")
-task.delayed[beforeReplace + 1]()
+assert(#task.delayed == afterRespawn + 9, "replacement parry event must reconnect")
+task.delayed[afterRespawn + 1]()
 remotes.Name = "OldRemotes"
 storage.ChildRemoved:Fire(remotes)
 local afterFolder = #task.delayed
@@ -424,10 +365,9 @@ local replacementRemotes = storage:Add(node("Remotes", "Folder"))
 local replacementParry = node("Parry", "UnreliableRemoteEvent")
 replacementParry.OnClientEvent = event()
 replacementRemotes:Add(replacementParry)
-mockClock += 1
 replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 assert(#task.delayed == afterFolder + 9, "new remote folder must reconnect")
-weskerButton()
+weskerButton(false)
 local afterOff = #task.delayed
 replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 assert(#task.delayed == afterOff, "disabled helper must disconnect parry listener")
@@ -447,8 +387,8 @@ function animator:GetPlayingAnimationTracks() return tracks end
 fxRoot.Position = vector(0, 0, 0)
 fxRoot.AssemblyLinearVelocity = vector(0, -4, 0)
 ownHumanoid.MoveDirection = vector(1, 0, 0)
-weskerButton()
-local predictionToggle = controls["Wesker Thief Slash Prediction (experimental)"].config.Callback
+weskerButton(true)
+local predictionToggle = controls["Kai Thief Slash Prediction (experimental)"].config.Callback
 local beforePrediction = #task.delayed
 runService.Heartbeat:Fire(0.1)
 assert(#task.delayed == beforePrediction, "slash prediction must default off")
@@ -477,30 +417,30 @@ track.TimePosition = 0.12
 runService.Heartbeat:Fire(0.1)
 assert(#task.delayed == beforePrediction + 18, "a reused animation track can trigger on a new swing")
 predictionToggle(false)
-weskerButton()
+weskerButton(false)
 local afterPrediction = #task.delayed
 track.TimePosition = 0.2
 runService.Heartbeat:Fire(0.1)
 assert(#task.delayed == afterPrediction, "disabled prediction must disconnect")
 -- Missing Animator and load errors should not apply movement or leave the
 -- helper stuck; a later trigger can retry after the problem is resolved.
-weskerButton()
+weskerButton(true)
 ownAnimator.ClassName = "MissingAnimator"
 fxRoot.AssemblyLinearVelocity = vector(1, -4, 2)
 mockClock += 1
 replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(fxRoot.AssemblyLinearVelocity.X == 1 and weskerLabel.text == "Wesker Dodge: Kai GuyOld animation unavailable")
+assert(fxRoot.AssemblyLinearVelocity.X == 1 and weskerLabel.text == "Kai Dodges: Kai GuyOld animation unavailable")
 ownAnimator.ClassName = "Animator"
 local loadAnimation = ownAnimator.LoadAnimation
 function ownAnimator:LoadAnimation() error("asset load failure") end
 mockClock += 1
 replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(fxRoot.AssemblyLinearVelocity.X == 1 and weskerLabel.text == "Wesker Dodge: Kai GuyOld animation unavailable")
+assert(fxRoot.AssemblyLinearVelocity.X == 1 and weskerLabel.text == "Kai Dodges: Kai GuyOld animation unavailable")
 ownAnimator.LoadAnimation = loadAnimation
 mockClock += 1
 replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 assert(fxRoot.AssemblyLinearVelocity.X == 50 and playedTracks[#playedTracks].played, "next trigger can retry")
-weskerButton()
+weskerButton(false)
 -- Reversible local appearance: unavailable templates, R15, sanitization,
 -- late descendants, respawn and original transparency restoration.
 local kaiToggle = controls["Kai Guy Appearance (Local, R6)"].config.Callback
