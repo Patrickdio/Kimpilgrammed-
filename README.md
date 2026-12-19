@@ -37,6 +37,14 @@ In Misc → **Quest Requests**, pick a quest from **Quest List** and press **Acc
 
 These controls send the `QuestStart` name argument used by NPC dialogs. They do not bypass server checks or prove eligibility: prerequisites, distance, quest limits, exclusive story choices, repeatable quest rules and current game changes may cause rejections or unexpected progression. **Bulk requests can permanently affect story or quest progress; review the list before confirming.** The controls do not complete or update objectives and have not been tested in-game.
 
+## Master Auto-Shoot
+
+In Combat, **Master Auto-Shoot** uses the existing NPC, Player, Cursor or Body aiming mode with the equipped supported weapon. It preserves the bow request and arrow selection, and also supports guns (`Type = Gun` with a `Shoot` RemoteEvent), staffs (`Type = Staff` with an `Event` RemoteEvent), and the throwable launchers Blowpipe, Glue Mittens and Throwing Glove. The latter use the currently selected `ClientGameData.Throwable` ammunition; select it in the game's UI first. Guns and staffs do not require an arrow. Unknown tools and remotes of the wrong class are skipped rather than sent a guessed payload.
+
+The gun and staff requests repeat at most once every 0.05 seconds and throwable requests at most once every 0.06 seconds, matching the supplied clients' loop intervals; bows retain their existing behavior. Automatic guns/staffs receive a best-effort stop request when the target is lost, the weapon changes, or the toggle is disabled. Aiming at a player can attack that player; select an appropriate mode before enabling. The existing target selection does not guarantee line of sight or account for projectile travel.
+
+These are client requests based on the exported weapon modules, not a guarantee that every aimed weapon or variant is supported. Ammunition, mana, reloads, cooldowns, range and server validation still apply; the helper doesn't automatically reload or supply ammunition, and rapid fire may consume resources. Some weapons may require their normal activation, animations or additional state. No live-game verification has been performed.
+
 ## CooldownRemover character markers
 
 The Misc **CooldownRemover** toggle locally removes direct character children named `Cooldown`, `ClientCooldown`, `Rolled`, `Morline`, `Dive`, `ExplosionCooldown`, `SwordCooldown`, `GunCooldown`, `CurseCooldown`, `ShieldCooldown`, `RogueCooldown`, `SummonerCooldown`, or `Detected`. It also checks direct children of the local Player for `CurseCooldown`, `ShieldCooldown`, and `RogueCooldown`, which the supplied code places there. It does not remove matching names from other players, nested objects, or the separate Statuses folder. It handles duplicate markers and a replaced character; turning it off stops removal but does not restore objects.

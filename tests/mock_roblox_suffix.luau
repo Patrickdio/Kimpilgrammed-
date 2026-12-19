@@ -1225,4 +1225,80 @@ do
     player.Character = oldCharacter
 end
 
+-- Auto-Shoot uses each weapon client's distinct aiming and firing protocol.
+do
+    local toggle = controls["Master Auto-Shoot"].config.Callback
+    local aiming = controls["Aiming Mode"].config.Callback
+    local oldCharacter, oldGetMouse = player.Character, player.GetMouse
+    local oldArrows = SelectedArrows
+    local aim = vector(4, 5, 6)
+    local mouse = {Hit = {Position = aim}}
+    function player:GetMouse() return mouse end
+    local function weapon(name, kind, remoteName, remoteClass, auto)
+        local char = node("AutoShootCharacter", "Model")
+        local tool = char:Add(node(name, "Tool"))
+        if kind then tool:SetAttribute("Type", kind) end
+        tool:SetAttribute("Auto", auto)
+        local remote = tool:Add(node(remoteName, remoteClass))
+        local calls = {}
+        function remote:FireServer(...) table.insert(calls, table.pack(...)) end
+        function remote:InvokeServer(...) table.insert(calls, table.pack(...)) end
+        player.Character = char
+        return tool, remote, calls, char
+    end
+    aiming({"Cursor"})
+    SelectedArrows = {"Arrow"}
+    ArrowIndex = 1
+    local bow, _, bowCalls = weapon("Test Bow", "Bow", "Shoot", "RemoteFunction", false)
+    toggle(true)
+    local worker = task.threads[#task.threads]
+    assert(task.step(worker) == 0 and #bowCalls == 1)
+    assert(bowCalls[1].n == 4 and bowCalls[1][1] == aim and bowCalls[1][2] == "Arrow" and bowCalls[1][3] == true and bowCalls[1][4] == 1)
+    local gun, _, gunCalls = weapon("Test Gun", "Gun", "Shoot", "RemoteEvent", true)
+    assert(task.step(worker) == 0.05 and #gunCalls == 1)
+    assert(gunCalls[1].n == 3 and gunCalls[1][1] == aim and gunCalls[1][2] == nil and gunCalls[1][3] == true)
+    assert(task.step(worker) == 0.05 and gunCalls[2][3] == false)
+    mouse.Hit.Position = nil
+    assert(task.step(worker) == 0.05 and gunCalls[3].n == 1 and gunCalls[3][1] == false, "losing the target must release an automatic gun")
+    mouse.Hit.Position = aim
+    task.step(worker)
+    assert(gunCalls[4][3] == true, "new hold must restart the first-shot flag")
+    local staff, _, staffCalls = weapon("Test Staff", "Staff", "Event", "RemoteEvent", true)
+    assert(task.step(worker) == 0.05 and gunCalls[5][1] == false)
+    assert(staffCalls[1].n == 2 and staffCalls[1][1] == aim and staffCalls[1][2] == nil)
+    toggle(false)
+    assert(staffCalls[2].n == 1 and staffCalls[2][1] == false, "disable must immediately release auto staff")
+    task.step(worker)
+    assert(#staffCalls == 2)
+    local data = storage:Add(node("ClientGameData", "ModuleScript"))
+    data.mockModule = {Throwable = "Pebble"}
+    local throwable, _, throwCalls = weapon("Blowpipe", nil, "Shoot", "RemoteEvent", false)
+    toggle(true)
+    local throwWorker = task.threads[#task.threads]
+    assert(task.step(throwWorker) == 0.06 and throwCalls[1].n == 3 and throwCalls[1][1] == "Pebble" and throwCalls[1][2] == aim and throwCalls[1][3] == nil)
+    data.mockModule.Throwable = nil
+    task.step(throwWorker)
+    assert(#throwCalls == 1 and CurrentTargetName == "Select throwable ammunition in game")
+    local _, _, unsupportedCalls = weapon("Unknown", nil, "Shoot", "RemoteEvent", false)
+    task.step(throwWorker)
+    assert(#unsupportedCalls == 0 and CurrentTargetName == "Equip a supported ranged weapon")
+    local _, _, wrongCalls = weapon("Wrong", "Gun", "Shoot", "Folder", false)
+    task.step(throwWorker)
+    assert(#wrongCalls == 0)
+    -- Gun fire must not depend on the arrow selection and stale loops must not fire.
+    SelectedArrows = {}
+    local _, _, secondGunCalls = weapon("Other Gun", "Gun", "Shoot", "RemoteEvent", false)
+    toggle(false)
+    toggle(true)
+    local current = task.threads[#task.threads]
+    task.step(throwWorker)
+    assert(#secondGunCalls == 0)
+    task.step(current)
+    assert(#secondGunCalls == 1 and secondGunCalls[1][3] == true)
+    toggle(false)
+    task.step(current)
+    assert(#secondGunCalls == 1, "non-auto weapon has no release request")
+    player.Character, player.GetMouse, SelectedArrows = oldCharacter, oldGetMouse, oldArrows
+end
+
 print("Roblox mock integration checks passed")

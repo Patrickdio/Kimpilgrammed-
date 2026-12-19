@@ -1521,12 +1521,25 @@ local function GetClosestPlayer()
     return closest
 end
 
-local function GetEquippedBow()
+-- Classify only protocols supported by the supplied weapon clients. Remote class
+-- and Type both matter: Shoot/RemoteEvent is also used by throwables.
+local function GetEquippedRangedWeapon()
     local char = LP.Character
     if not char then return nil end
-    for _, tool in pairs(char:GetChildren()) do
-        if tool:IsA("Tool") and tool:FindFirstChild("Shoot") then
-            return tool
+    for _, tool in ipairs(char:GetChildren()) do
+        if tool:IsA("Tool") then
+            local shoot = tool:FindFirstChild("Shoot")
+            local event = tool:FindFirstChild("Event")
+            local kind = tool:GetAttribute("Type")
+            if shoot and shoot:IsA("RemoteFunction") then
+                return tool, "Bow", shoot
+            elseif shoot and shoot:IsA("RemoteEvent") and (tool.Name == "Blowpipe" or tool.Name == "Glue Mittens" or tool.Name == "Throwing Glove") then
+                return tool, "Throwable", shoot
+            elseif shoot and shoot:IsA("RemoteEvent") and kind == "Gun" then
+                return tool, "Gun", shoot
+            elseif event and event:IsA("RemoteEvent") and kind == "Staff" then
+                return tool, "Staff", event
+            end
         end
     end
     return nil
@@ -1580,64 +1593,104 @@ end
 -- =====================
 local MainTab = Window:CreateTab("Combat", 4483362458)
 
-MainTab:CreateToggle({
-   Name = "Master Auto-Shoot",
-   CurrentValue = false,
-   Flag = "AutoShoot",
-   Callback = function(Value)
-      AutoShootEnabled = Value
-      if AutoShootEnabled then
-          StartCooldownRemover()
-          task.spawn(function()
-              while AutoShootEnabled do
-                  local Bow = GetEquippedBow()
-                  local TargetPos = nil
-                  local Character = LP.Character
-                  if Character and Bow then
-                      if SelectedMode == "Assist [NPC]" then
-                          local target = GetClosestNPC()
-                          if target then
-                              TargetPos = target.Position
-                              CurrentTargetName = target.Parent.Name
-                          else
-                              TargetPos = nil
-                              CurrentTargetName = "Searching NPC... (Idle)"
-                          end
-                      elseif SelectedMode == "Assist [Player]" then
-                          local target = GetClosestPlayer()
-                          if target then
-                              TargetPos = target.Position
-                              CurrentTargetName = target.Parent.Name
-                          else
-                              TargetPos = nil
-                              CurrentTargetName = "Searching Player... (Idle)"
-                          end
-                      elseif SelectedMode == "Cursor" then
-                          TargetPos = LP:GetMouse().Hit.Position
-                          CurrentTargetName = "Cursor Mode"
-                      elseif SelectedMode == "Body" then
-                          local root = Character:FindFirstChild("HumanoidRootPart")
-                          if root then
-                              TargetPos = root.Position + (root.CFrame.LookVector * 10)
-                              CurrentTargetName = "Body Mode"
-                          end
-                      end
-                      if TargetPos and #SelectedArrows > 0 then
-                          local arrow = GetNextArrow()
-                          local shoot = Bow:FindFirstChild("Shoot")
-                          if shoot and shoot:IsA("RemoteFunction") and arrow then
-                              pcall(function() shoot:InvokeServer(TargetPos, arrow, true, 1) end)
-                          end
-                      end
-                  end
-                  task.wait(ShootDelay)
-              end
-          end)
-      else
-          StopCooldownRemover()
-      end
-   end,
-})
+-- Bow, gun, staff and throwable requests use different game-client protocols.
+do
+    local generation = 0
+    local releaseCurrent = nil
+    local function getThrowable()
+        local module = ReplicatedStorage:FindFirstChild("ClientGameData")
+        if not module or not module:IsA("ModuleScript") then return nil end
+        local ok, data = pcall(require, module)
+        if ok and type(data) == "table" and type(data.Throwable) == "string" and data.Throwable ~= "" then
+            return data.Throwable
+        end
+        return nil
+    end
+
+    MainTab:CreateToggle({
+        Name = "Master Auto-Shoot",
+        CurrentValue = false,
+        Flag = "AutoShoot",
+        Callback = function(Value)
+            generation = generation + 1
+            local myGeneration = generation
+            AutoShootEnabled = Value
+            if releaseCurrent then releaseCurrent(); releaseCurrent = nil end
+            if not Value then StopCooldownRemover(); return end
+            StartCooldownRemover()
+            task.spawn(function()
+                local heldTool, heldRemote, heldKind, firstShot = nil, nil, nil, true
+                local function release()
+                    if heldTool and heldRemote and not firstShot and (heldKind == "Gun" or heldKind == "Staff") then
+                        pcall(function()
+                            if heldTool:GetAttribute("Auto") then heldRemote:FireServer(false) end
+                        end)
+                    end
+                    heldTool, heldRemote, heldKind, firstShot = nil, nil, nil, true
+                end
+                -- A pending bow InvokeServer can yield: don't let an obsolete worker take ownership.
+                if generation ~= myGeneration or not AutoShootEnabled then return end
+                releaseCurrent = release
+                while AutoShootEnabled and generation == myGeneration do
+                    local delay = math.max(ShootDelay, 0.05)
+                    local ok = pcall(function()
+                        local tool, kind, remote = GetEquippedRangedWeapon()
+                        local character = LP.Character
+                        if tool ~= heldTool or remote ~= heldRemote or kind ~= heldKind then
+                            release()
+                            heldTool, heldRemote, heldKind = tool, remote, kind
+                        end
+                        if not (character and tool and remote) then
+                            CurrentTargetName = "Equip a supported ranged weapon"
+                            release()
+                            return
+                        end
+                        local targetPos
+                        if SelectedMode == "Assist [NPC]" then
+                            local target = GetClosestNPC()
+                            if target then targetPos = target.Position; CurrentTargetName = target.Parent.Name
+                            else CurrentTargetName = "Searching NPC... (Idle)" end
+                        elseif SelectedMode == "Assist [Player]" then
+                            local target = GetClosestPlayer()
+                            if target then targetPos = target.Position; CurrentTargetName = target.Parent.Name
+                            else CurrentTargetName = "Searching Player... (Idle)" end
+                        elseif SelectedMode == "Cursor" then
+                            targetPos = LP:GetMouse().Hit.Position
+                            CurrentTargetName = "Cursor Mode"
+                        elseif SelectedMode == "Body" then
+                            local root = character:FindFirstChild("HumanoidRootPart")
+                            if root then targetPos = root.Position + (root.CFrame.LookVector * 10); CurrentTargetName = "Body Mode" end
+                        end
+                        if not targetPos then release(); return end
+                        if kind == "Bow" then
+                            delay = ShootDelay
+                            local arrow = GetNextArrow()
+                            if arrow then remote:InvokeServer(targetPos, arrow, true, 1)
+                            else CurrentTargetName = "Select an arrow" end
+                        elseif kind == "Gun" then
+                            delay = math.max(delay, 0.05)
+                            remote:FireServer(targetPos, nil, firstShot)
+                            firstShot = false
+                        elseif kind == "Staff" then
+                            delay = math.max(delay, 0.05)
+                            remote:FireServer(targetPos, nil)
+                            firstShot = false
+                        elseif kind == "Throwable" then
+                            delay = math.max(delay, 0.06)
+                            local ammo = getThrowable()
+                            if ammo then remote:FireServer(ammo, targetPos, nil)
+                            else CurrentTargetName = "Select throwable ammunition in game" end
+                        end
+                    end)
+                    if not ok then release(); CurrentTargetName = "Ranged request unavailable" end
+                    task.wait(delay)
+                end
+                release()
+                if releaseCurrent == release then releaseCurrent = nil end
+            end)
+        end,
+    })
+end
 
 MainTab:CreateDropdown({
    Name = "Aiming Mode",
