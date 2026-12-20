@@ -2044,7 +2044,7 @@ MainTab:CreateButton({
     end,
 })
 
--- KAI DODGES: Kai GuyOld animation, movement and local effects on parries.
+-- KAI DODGES: event-triggered Kai GuyOld animation, movement and effects.
 -- This does not create server-side invulnerability or send an ability request.
 do
     local CONFIG = {
@@ -2064,12 +2064,14 @@ do
     local enabled, busy, pending, generation = false, false, false, 0
     local flashesEnabled, nextFlash, activeFlash = true, 0, nil
     local characterConnection
-    local remoteFolder, parryRemote, parryConnection
+    local remoteFolder, parryRemote, parryConnection, warningRemote, warningConnection
     local remoteAddedConnection, remoteRemovedConnection, storageAddedConnection, storageRemovedConnection
     local visuals = {}
     local activeTrack, activeAnimation, trackConnection
-    local slashEnabled, slashConnection, slashElapsed = false, nil, 0
-    local seenSlash = setmetatable({}, {__mode = "k"})
+    local characterAddedConnection, characterRemovedConnection
+    local humanoidAddedConnection, humanoidRemovedConnection, animationConnection
+    local watchedCharacter, watchedHumanoid, watchedAnimator
+    local lastRemoteParry, lastAnimatedParry, session = nil, nil, 0
 
     local function clearEffects()
         generation += 1
@@ -2155,7 +2157,7 @@ do
 
     local function dodge(threatDirection, preview)
         if busy then
-            if threatDirection or preview then return end -- Never replay a stale slash or preview.
+            if preview then return end -- Never queue an old preview.
             pending = true -- Coalesce bursts of parries into one follow-up pose.
             return
         end
@@ -2231,7 +2233,7 @@ do
             end
         end)
         if ok then
-            label:Set(preview and "Kai Dodges: test animation requested | no movement" or "Kai Dodges: parry or prediction | animation requested")
+            label:Set(preview and "Kai Dodges: test animation requested | no movement" or "Kai Dodges: combat trigger | animation requested")
         else
             clearEffects()
             label:Set("Kai Dodges: Kai GuyOld animation unavailable")
@@ -2239,20 +2241,135 @@ do
         end
     end
 
-    local function updateParryRemote()
-        local folder = ReplicatedStorage:FindFirstChild("Remotes")
-        local remote = folder and folder:FindFirstChild("Parry")
-        -- Some game versions may use a regular RemoteEvent instead.
-        if remote and not (remote:IsA("RemoteEvent") or remote:IsA("UnreliableRemoteEvent")) then remote = nil end
-        if remote == parryRemote then return end
-        Disconnect(parryConnection)
-        parryConnection, parryRemote = nil, remote
-        if remote then
-            parryConnection = remote.OnClientEvent:Connect(function(_, kind, _, character)
-                if enabled and kind == 2 and character ~= nil and character == LP.Character then
-                    dodge()
+    -- A parry may be observed both as a remote and as an animation. Pair the
+    -- two sources once so one parry does not cause two dodges.
+    local function observeParry(source)
+        local now = os.clock()
+        if source == "animation" then
+            if lastRemoteParry and now - lastRemoteParry <= 0.25 then
+                lastRemoteParry = nil
+                return
+            end
+            lastAnimatedParry = now
+        else
+            if lastAnimatedParry and now - lastAnimatedParry <= 0.25 then
+                lastAnimatedParry = nil
+                return
+            end
+            lastRemoteParry = now
+        end
+        dodge()
+    end
+
+    local function matchesAnimation(actual, reference)
+        if not reference or not reference:IsA("Animation") then return false end
+        if actual == reference then return true end
+        local a, b = actual.AnimationId, reference.AnimationId
+        return type(a) == "string" and a ~= "" and a == b
+    end
+
+    local function isParryAnimation(track)
+        local animation = track and track.Animation
+        if not animation or not animation:IsA("Animation") then return false end
+        local mobHelper = ReplicatedStorage:FindFirstChild("MobHelper")
+        if mobHelper then
+            for _, name in ipairs({"Parry", "Parry2", "StrongParry"}) do
+                if matchesAnimation(animation, mobHelper:FindFirstChild(name)) then return true end
+            end
+        end
+        local character = LP.Character
+        if character then
+            for _, child in ipairs(character:GetChildren()) do
+                if child:IsA("Tool") and matchesAnimation(animation, child:FindFirstChild("Parry")) then return true end
+            end
+        end
+        return false
+    end
+
+    local function watchAnimator()
+        Disconnect(animationConnection)
+        animationConnection, watchedAnimator = nil, nil
+        local animator = watchedHumanoid and watchedHumanoid:FindFirstChildOfClass("Animator")
+        if animator then
+            watchedAnimator = animator
+            animationConnection = animator.AnimationPlayed:Connect(function(track)
+                if enabled and LP.Character == watchedCharacter and animator == watchedAnimator and isParryAnimation(track) then
+                    observeParry("animation")
                 end
             end)
+        end
+    end
+
+    local function watchHumanoid()
+        Disconnect(humanoidAddedConnection)
+        Disconnect(humanoidRemovedConnection)
+        humanoidAddedConnection, humanoidRemovedConnection = nil, nil
+        watchedHumanoid = watchedCharacter and watchedCharacter:FindFirstChildOfClass("Humanoid")
+        if watchedHumanoid then
+            humanoidAddedConnection = watchedHumanoid.ChildAdded:Connect(function(child)
+                if child:IsA("Animator") then watchAnimator() end
+            end)
+            humanoidRemovedConnection = watchedHumanoid.ChildRemoved:Connect(function(child)
+                if child == watchedAnimator then watchAnimator() end
+            end)
+        end
+        watchAnimator()
+    end
+
+    local function watchCharacter(character)
+        Disconnect(characterAddedConnection)
+        Disconnect(characterRemovedConnection)
+        characterAddedConnection, characterRemovedConnection = nil, nil
+        watchedCharacter = character
+        if character then
+            characterAddedConnection = character.ChildAdded:Connect(function(child)
+                if child:IsA("Humanoid") then watchHumanoid() end
+            end)
+            characterRemovedConnection = character.ChildRemoved:Connect(function(child)
+                if child == watchedHumanoid then watchHumanoid() end
+            end)
+        end
+        watchHumanoid()
+    end
+
+    local function updateCombatRemotes()
+        local folder = ReplicatedStorage:FindFirstChild("Remotes")
+        local function getEvent(name)
+            local event = folder and folder:FindFirstChild(name)
+            if event and (event:IsA("RemoteEvent") or event:IsA("UnreliableRemoteEvent")) then return event end
+            return nil
+        end
+        local remote = getEvent("Parry")
+        if remote ~= parryRemote then
+            Disconnect(parryConnection)
+            parryConnection, parryRemote = nil, remote
+            if remote then
+                parryConnection = remote.OnClientEvent:Connect(function(_, kind, _, character)
+                    if enabled and kind == 2 and character ~= nil and character == LP.Character then
+                        observeParry("remote")
+                    end
+                end)
+            end
+        end
+        local warning = getEvent("AttackWarning")
+        if warning ~= warningRemote then
+            Disconnect(warningConnection)
+            warningConnection, warningRemote = nil, warning
+            if warning then
+                warningConnection = warning.OnClientEvent:Connect(function(position, radius, delaySeconds)
+                    if not enabled or typeof(position) ~= "Vector3" or type(radius) ~= "number" or radius ~= radius or radius <= 0 or radius > 1000
+                        or type(delaySeconds) ~= "number" or delaySeconds ~= delaySeconds or delaySeconds < 0 or delaySeconds > 30 then return end
+                    local character = LP.Character
+                    local root = character and character:FindFirstChild("HumanoidRootPart")
+                    if not root or (root.Position - position).Magnitude > radius + 12 then return end
+                    local token = session
+                    task.delay(math.max(0, delaySeconds - 0.15), function()
+                        if not enabled or session ~= token or warningRemote ~= warning or LP.Character ~= character then return end
+                        local current = character:FindFirstChild("HumanoidRootPart")
+                        if current and (current.Position - position).Magnitude <= radius and not busy then dodge() end
+                    end)
+                end)
+            end
         end
     end
 
@@ -2260,93 +2377,18 @@ do
         Disconnect(remoteAddedConnection)
         Disconnect(remoteRemovedConnection)
         Disconnect(parryConnection)
-        remoteAddedConnection, remoteRemovedConnection, parryConnection, parryRemote = nil, nil, nil, nil
+        Disconnect(warningConnection)
+        remoteAddedConnection, remoteRemovedConnection, parryConnection, parryRemote, warningConnection, warningRemote = nil, nil, nil, nil, nil, nil
         remoteFolder = folder
         if folder then
             remoteAddedConnection = folder.ChildAdded:Connect(function(child)
-                if child.Name == "Parry" then updateParryRemote() end
+                if child.Name == "Parry" or child.Name == "AttackWarning" then updateCombatRemotes() end
             end)
             remoteRemovedConnection = folder.ChildRemoved:Connect(function(child)
-                if child == parryRemote then updateParryRemote() end
+                if child == parryRemote or child == warningRemote then updateCombatRemotes() end
             end)
         end
-        updateParryRemote()
-    end
-
-    -- These are animation-based estimates, not weapon collision detection.
-    -- Server reference: Thief and Pro Thief use radial, server-side hitboxes.
-    local function scanThiefSlashes()
-        if not enabled or not slashEnabled then return end
-        local character = LP.Character
-        local root = character and character:FindFirstChild("HumanoidRootPart")
-        local mobs = Workspace:FindFirstChild("Mobs")
-        local templates = ReplicatedStorage:FindFirstChild("Mobs")
-        if not root or not mobs or not templates then return end
-        local active = {}
-        for _, mob in ipairs(mobs:GetChildren()) do
-            if (mob.Name == "Thief" or mob.Name == "Pro Thief") and not mob:FindFirstChild("Owner") and not mob:GetAttribute("Friendly") and not mob:GetAttribute("Stunned") then
-                local enemyRoot = mob.PrimaryPart or mob:FindFirstChild("HumanoidRootPart")
-                local human = mob:FindFirstChildOfClass("Humanoid") or mob:FindFirstChild("Human")
-                local template = templates:FindFirstChild(mob.Name)
-                if enemyRoot and human and human.Health > 0 and template then
-                    local offset = root.Position - enemyRoot.Position
-                    local horizontal = Vector3.new(offset.X, 0, offset.Z)
-                    if horizontal.Magnitude <= 12 and math.abs(offset.Y) <= 8 then
-                        local animator = human:FindFirstChildOfClass("Animator")
-                        if animator then
-                            for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
-                                local animation = track.Animation
-                                local id = animation and animation.AnimationId
-                                local matches = false
-                                if type(id) == "string" and id ~= "" then
-                                    for i = 1, 3 do
-                                        local reference = template:FindFirstChild("Slash" .. i)
-                                        if reference and reference:IsA("Animation") and reference.AnimationId ~= "" and reference.AnimationId == id then matches = true break end
-                                    end
-                                end
-                                if matches then
-                                    active[track] = true
-                                    local elapsed = track.TimePosition
-                                    local previous = seenSlash[track]
-                                    if previous and elapsed + 0.05 < previous.time then previous = nil end
-                                    if not previous then previous = {fired = false} end
-                                    previous.time = elapsed
-                                    seenSlash[track] = previous
-                                    -- Nominal impact is around animation time 0.24;
-                                    -- start the slide earlier, allowing for latency.
-                                    if not previous.fired and elapsed >= 0.10 and elapsed <= 0.27 and horizontal.Magnitude > 0.1 then
-                                        previous.fired = true
-                                        local side = Vector3.new(-horizontal.Z, 0, horizontal.X).Unit
-                                        local move = LP.Character:FindFirstChildOfClass("Humanoid")
-                                        if move and move.MoveDirection:Dot(side) < 0 then side = -side end
-                                        dodge(side)
-                                    end
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        for track in pairs(seenSlash) do
-            if not active[track] then seenSlash[track] = nil end
-        end
-    end
-
-    local function updateSlashSensor()
-        Disconnect(slashConnection)
-        slashConnection = nil
-        seenSlash = setmetatable({}, {__mode = "k"})
-        slashElapsed = 0
-        if enabled and slashEnabled then
-            slashConnection = game:GetService("RunService").Heartbeat:Connect(function(dt)
-                slashElapsed += dt
-                if slashElapsed < 0.08 then return end
-                slashElapsed = 0
-                local ok, err = pcall(scanThiefSlashes)
-                if not ok then warn("Kai slash sensor failed:", err) end
-            end)
-        end
+        updateCombatRemotes()
     end
 
     MainTab:CreateButton({
@@ -2357,16 +2399,6 @@ do
                 return
             end
             dodge(nil, true)
-        end,
-    })
-
-    MainTab:CreateToggle({
-        Name = "Kai Thief Slash Prediction (experimental)",
-        CurrentValue = false,
-        Flag = "KaiThiefSlashPrediction",
-        Callback = function(value)
-            slashEnabled = value == true
-            updateSlashSensor()
         end,
     })
 
@@ -2392,9 +2424,11 @@ do
             local requested = value == true
             if enabled == requested then return end
             enabled = requested
+            session += 1
+            lastRemoteParry, lastAnimatedParry = nil, nil
             if enabled then
-                label:Set("Kai Dodges: enabled | awaiting parry")
-                updateSlashSensor()
+                label:Set("Kai Dodges: enabled | awaiting combat trigger")
+                watchCharacter(LP.Character)
                 watchRemoteFolder(ReplicatedStorage:FindFirstChild("Remotes"))
                 storageAddedConnection = ReplicatedStorage.ChildAdded:Connect(function(child)
                     if child.Name == "Remotes" then watchRemoteFolder(child) end
@@ -2402,20 +2436,23 @@ do
                 storageRemovedConnection = ReplicatedStorage.ChildRemoved:Connect(function(child)
                     if child == remoteFolder then watchRemoteFolder(nil) end
                 end)
-                characterConnection = LP.CharacterAdded:Connect(function()
+                characterConnection = LP.CharacterAdded:Connect(function(character)
+                    session += 1
+                    lastRemoteParry, lastAnimatedParry = nil, nil
                     clearEffects()
-                    seenSlash = setmetatable({}, {__mode = "k"})
-                    label:Set("Kai Dodges: enabled | awaiting parry")
+                    watchCharacter(character)
+                    label:Set("Kai Dodges: enabled | awaiting combat trigger")
                 end)
             else
-                updateSlashSensor()
+                watchCharacter(nil)
                 Disconnect(remoteAddedConnection)
                 Disconnect(remoteRemovedConnection)
                 Disconnect(parryConnection)
+                Disconnect(warningConnection)
                 Disconnect(storageAddedConnection)
                 Disconnect(storageRemovedConnection)
                 Disconnect(characterConnection)
-                remoteFolder, parryRemote, parryConnection = nil, nil, nil
+                remoteFolder, parryRemote, parryConnection, warningRemote, warningConnection = nil, nil, nil, nil, nil
                 remoteAddedConnection, remoteRemovedConnection, storageAddedConnection, storageRemovedConnection, characterConnection = nil, nil, nil, nil, nil
                 clearEffects()
                 label:Set("Kai Dodges: disabled")

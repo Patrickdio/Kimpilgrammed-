@@ -269,14 +269,18 @@ local laterTechnique = statuses:Add(node("TechniqueCooldown", "Folder"))
 assert(not laterTechnique.destroyed)
 
 -- Kai Dodges now combines the Kai GuyOld assets, movement and effects, triggered
--- only by a local kind-2 parry (or the separately enabled slash predictor).
+-- by combat events, never by a continuous animation loop.
 local weskerButton = controls["Kai Dodges"].config.Callback
 local weskerLabel = labels["Kai Dodges: disabled"]
 local ownAnimator = ownHumanoid:Add(node("Animator", "Animator"))
 local playedTracks = {}
+ownAnimator.AnimationPlayed = event()
 function ownAnimator:LoadAnimation(animation)
-    local track = {AnimationId = animation.AnimationId, Stopped = event()}
-    function track:Play(fade, weight, speed) self.played, self.speed = true, speed end
+    local track = {AnimationId = animation.AnimationId, Animation = animation, Stopped = event()}
+    function track:Play(fade, weight, speed)
+        self.played, self.speed = true, speed
+        ownAnimator.AnimationPlayed:Fire(self)
+    end
     function track:Stop() self.stopped = true; self.Stopped:Fire() end
     function track:Destroy() self.destroyed = true end
     table.insert(playedTracks, track)
@@ -297,7 +301,7 @@ previewDodge()
 assert(#playedTracks == beforeDisabledPreview and weskerLabel.text == "Kai Dodges: enable the toggle before testing")
 local trailStart = #task.delayed
 weskerButton(true)
-assert(weskerLabel.text == "Kai Dodges: enabled | awaiting parry")
+assert(weskerLabel.text == "Kai Dodges: enabled | awaiting combat trigger")
 local parry = node("Parry", "UnreliableRemoteEvent")
 parry.OnClientEvent = event()
 remotes:Add(parry)
@@ -388,59 +392,86 @@ weskerButton(false)
 local afterOff = #task.delayed
 replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
 assert(#task.delayed == afterOff, "disabled helper must disconnect parry listener")
--- Experimental slash prediction uses matching replicated animation IDs, not
--- contact with a weapon. Test range, filters, track reuse and cleanup.
+-- Keep the shared templates folder for the appearance tests below.
 local templateMobs = storage:Add(node("Mobs", "Folder"))
-local thiefTemplate = templateMobs:Add(node("Thief", "Model"))
-local slashRef = thiefTemplate:Add(node("Slash1", "Animation"))
-slashRef.AnimationId = "rbxassetid://123"
-local thief, thiefHum = makeMob("Thief", vector(0, 0, 5), 100, false)
-local animator = thiefHum:Add(node("Animator", "Animator"))
-local slashAnimation = node("AnyName", "Animation")
-slashAnimation.AnimationId = slashRef.AnimationId
-local track = {Animation = slashAnimation, TimePosition = 0.12}
-local tracks = {track}
-function animator:GetPlayingAnimationTracks() return tracks end
-fxRoot.Position = vector(0, 0, 0)
-fxRoot.AssemblyLinearVelocity = vector(0, -4, 0)
-ownHumanoid.MoveDirection = vector(1, 0, 0)
-weskerButton(true)
-local predictionToggle = controls["Kai Thief Slash Prediction (experimental)"].config.Callback
-local beforePrediction = #task.delayed
-runService.Heartbeat:Fire(0.1)
-assert(#task.delayed == beforePrediction, "slash prediction must default off")
-predictionToggle(true)
-thief:SetAttribute("Friendly", true)
-runService.Heartbeat:Fire(0.1)
-assert(#task.delayed == beforePrediction, "friendly thieves cannot trigger")
-thief:SetAttribute("Friendly", false)
-thief.PrimaryPart.Position = vector(20, 0, 0)
-runService.Heartbeat:Fire(0.1)
-assert(#task.delayed == beforePrediction, "distant thief cannot trigger")
-thief.PrimaryPart.Position = vector(0, 0, 5)
-slashAnimation.AnimationId = "rbxassetid://999"
-runService.Heartbeat:Fire(0.1)
-assert(#task.delayed == beforePrediction, "unmatched animation cannot trigger")
-slashAnimation.AnimationId = slashRef.AnimationId
-runService.Heartbeat:Fire(0.1)
-assert(#task.delayed == beforePrediction + 9, "matching nearby slash should trigger a slide")
-assert(fxRoot.AssemblyLinearVelocity.X == 50 and fxRoot.AssemblyLinearVelocity.Z == 0 and fxRoot.AssemblyLinearVelocity.Y == -4, "slide must be sideways to attacker")
-runService.Heartbeat:Fire(0.1)
-assert(#task.delayed == beforePrediction + 9, "the same swing must not repeatedly trigger")
-task.delayed[beforePrediction + 1]()
-track.TimePosition = 0.01
-runService.Heartbeat:Fire(0.1)
-track.TimePosition = 0.12
-runService.Heartbeat:Fire(0.1)
-assert(#task.delayed == beforePrediction + 18, "a reused animation track can trigger on a new swing")
-predictionToggle(false)
-weskerButton(false)
-local afterPrediction = #task.delayed
-track.TimePosition = 0.2
-runService.Heartbeat:Fire(0.1)
-assert(#task.delayed == afterPrediction, "disabled prediction must disconnect")
+assert(not controls["Kai Thief Slash Prediction (experimental)"], "Thief predictor must be removed")
+do
+    local helper = storage:Add(node("MobHelper", "ModuleScript"))
+    local parryAnimation = helper:Add(node("Parry", "Animation"))
+    parryAnimation.AnimationId = "rbxassetid://123"
+    local animation = node("copy", "Animation")
+    animation.AnimationId = parryAnimation.AnimationId
+    local incomingTrack = {Animation = animation}
+    local warning = node("AttackWarning", "RemoteEvent")
+    warning.OnClientEvent = event()
+    replacementRemotes:Add(warning)
+    weskerButton(true)
+    local start = #playedTracks
+    runService.Heartbeat:Fire(1)
+    assert(#playedTracks == start, "no trigger means no animation")
+    local other = node("other", "Animation")
+    other.AnimationId = "rbxassetid://999"
+    ownAnimator.AnimationPlayed:Fire({Animation = other})
+    assert(#playedTracks == start, "unrelated animations cannot trigger")
+    mockClock += 1
+    ownAnimator.AnimationPlayed:Fire(incomingTrack)
+    assert(#playedTracks == start + 1, "known parry animation triggers")
+    replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+    playedTracks[#playedTracks].Stopped:Fire()
+    assert(#playedTracks == start + 1, "remote and animation for one parry deduplicate")
+    mockClock += 1
+    replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+    ownAnimator.AnimationPlayed:Fire(incomingTrack)
+    playedTracks[#playedTracks].Stopped:Fire()
+    assert(#playedTracks == start + 2, "deduplicate in either order")
+    mockClock += 1
+    local tool = fxCharacter:Add(node("TestTool", "Tool"))
+    local toolParry = tool:Add(node("Parry", "Animation"))
+    toolParry.AnimationId = "rbxassetid://456"
+    ownAnimator.AnimationPlayed:Fire({Animation = toolParry})
+    assert(#playedTracks == start + 3, "equipped tool parry is a fallback trigger")
+    playedTracks[#playedTracks].Stopped:Fire()
+    local before = #task.delayed
+    warning.OnClientEvent:Fire(vector(100, 0, 0), 5, 1)
+    warning.OnClientEvent:Fire("bad", 5, 1)
+    assert(#task.delayed == before, "distant and malformed warnings ignored")
+    fxRoot.Position = vector(0, 0, 0)
+    warning.OnClientEvent:Fire(vector(0, 0, 0), 5, 1)
+    assert(#task.delayed == before + 1, "nearby warning schedules a trigger")
+    task.delayed[before + 1]()
+    assert(#playedTracks == start + 4, "warning triggers once inside its area")
+    playedTracks[#playedTracks].Stopped:Fire()
+    before = #task.delayed
+    warning.OnClientEvent:Fire(vector(0, 0, 0), 5, 1)
+    fxRoot.Position = vector(20, 0, 0)
+    task.delayed[before + 1]()
+    assert(#playedTracks == start + 4, "moving out cancels the warning")
+    fxRoot.Position = vector(0, 0, 0)
+    before = #task.delayed
+    warning.OnClientEvent:Fire(vector(0, 0, 0), 5, 1)
+    player.CharacterAdded:Fire(fxCharacter)
+    task.delayed[before + 1]()
+    assert(#playedTracks == start + 4, "respawn cancels old warning")
+    before = #task.delayed
+    warning.OnClientEvent:Fire(vector(0, 0, 0), 5, 1)
+    warning.Name = "OldWarning"
+    replacementRemotes.ChildRemoved:Fire(warning)
+    task.delayed[before + 1]()
+    assert(#playedTracks == start + 4, "removed warning remote cancels its pending trigger")
+    warning = node("AttackWarning", "RemoteEvent")
+    warning.OnClientEvent = event()
+    replacementRemotes:Add(warning)
+    before = #task.delayed
+    warning.OnClientEvent:Fire(vector(0, 0, 0), 5, 1)
+    assert(#task.delayed == before + 1, "replacement warning remote reconnects")
+    weskerButton(false)
+    task.delayed[before + 1]()
+    ownAnimator.AnimationPlayed:Fire(incomingTrack)
+    assert(#playedTracks == start + 4, "disable cancels warnings and animation listener")
+end
 -- Missing Animator and load errors should not apply movement or leave the
 -- helper stuck; a later trigger can retry after the problem is resolved.
+ownHumanoid.MoveDirection = vector(1, 0, 0)
 weskerButton(true)
 ownAnimator.ClassName = "MissingAnimator"
 fxRoot.AssemblyLinearVelocity = vector(1, -4, 2)
