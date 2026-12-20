@@ -268,230 +268,113 @@ StopMultiCooldownRemover()
 local laterTechnique = statuses:Add(node("TechniqueCooldown", "Folder"))
 assert(not laterTechnique.destroyed)
 
--- Kai Dodges now combines the Kai GuyOld assets, movement and effects, triggered
--- by combat events, never by a continuous animation loop.
-local weskerButton = controls["Kai Dodges"].config.Callback
-local weskerLabel = labels["Kai Dodges: disabled"]
-local ownAnimator = ownHumanoid:Add(node("Animator", "Animator"))
-local playedTracks = {}
-ownAnimator.AnimationPlayed = event()
-function ownAnimator:LoadAnimation(animation)
-    local track = {AnimationId = animation.AnimationId, Animation = animation, Stopped = event()}
-    function track:Play(fade, weight, speed)
-        self.played, self.speed = true, speed
-        ownAnimator.AnimationPlayed:Fire(self)
+-- Keep shared template and remote folders for the later outfit tests.
+local templateMobs = storage:Add(node("Mobs", "Folder"))
+do
+    local toggle = controls["Kai Dodges"].config.Callback
+    local statusLabel = labels["Kai Dodges: disabled"]
+    assert(not controls["Kai Dodge Flash"] and not controls["Test Kai Dodge Animation"]
+        and not controls["Kai Thief Slash Prediction (experimental)"], "removed controls must stay absent")
+    local animator = ownHumanoid:Add(node("Animator", "Animator"))
+    animator.AnimationPlayed = event()
+    local tracks = {}
+    function animator:LoadAnimation(animation)
+        local track = {AnimationId = animation.AnimationId, Animation = animation, Stopped = event()}
+        function track:Play(_, _, speed) self.played, self.speed = true, speed; animator.AnimationPlayed:Fire(self) end
+        function track:Stop() self.stopped = true; self.Stopped:Fire() end
+        function track:Destroy() self.destroyed = true end
+        table.insert(tracks, track)
+        return track
     end
-    function track:Stop() self.stopped = true; self.Stopped:Fire() end
-    function track:Destroy() self.destroyed = true end
-    table.insert(playedTracks, track)
-    return track
+    local rally = statuses:Add(node("RallyMana", "IntValue"))
+    rally.Value = 3
+    fxRoot.CFrame = {LookVector = vector(0, 0, -1), RightVector = vector(1, 0, 0)}
+    fxRoot.AssemblyLinearVelocity = vector(3, -4, 2)
+    ownHumanoid.MoveDirection = vector(1, 0, 0)
+    ownHumanoid.RigType = Enum.HumanoidRigType.R6
+    local joint = fxTorso:Add(node("RootJoint", "Motor6D"))
+    local initialC0 = CFrame.Angles(0, 0, 0)
+    joint.C0 = initialC0
+    toggle(true)
+    assert(statusLabel.text == "Kai Dodges: enabled | awaiting RallyMana" and #tracks == 0, "existing status does not trigger on enable")
+    runService.Heartbeat:Fire(1)
+    rally.Value = 2; rally.Changed:Fire(2)
+    rally.Changed:Fire(2)
+    assert(#tracks == 0, "no trigger for idle, countdown or unchanged values")
+    local parry = node("Parry", "RemoteEvent"); parry.OnClientEvent = event(); remotes:Add(parry)
+    local warning = node("AttackWarning", "RemoteEvent"); warning.OnClientEvent = event(); remotes:Add(warning)
+    parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
+    warning.OnClientEvent:Fire(vector(0, 0, 0), 10, 0)
+    animator.AnimationPlayed:Fire({Animation = node("Parry", "Animation")})
+    assert(#tracks == 0, "old combat signals do not replace RallyMana")
+    local scheduled = #task.delayed
+    local instances = #createdInstances
+    rally.Value = 5; rally.Changed:Fire(5)
+    local first = tracks[#tracks]
+    assert(first.played and first.speed == 1.6 and first.Priority == Enum.AnimationPriority.Action4)
+    assert(first.AnimationId == "rbxassetid://8796287850" or first.AnimationId == "rbxassetid://8796290290")
+    assert(joint.C0 == initialC0 and #createdInstances == instances + 1, "no procedural pose or flash")
+    assert(fxRoot.AssemblyLinearVelocity.X == 50 and fxRoot.AssemblyLinearVelocity.Y == -4 and fxRoot.AssemblyLinearVelocity.Z == 0)
+    assert(#task.delayed == scheduled + 9, "watchdog and eight trail frames")
+    task.delayed[scheduled + 2]()
+    local afterimage = createdInstances[#createdInstances]
+    assert(afterimage.Name == "KimpilKaiDodgeAfterimage" and afterimage.Parent == workspace.CurrentCamera)
+    assert(clonedParts[#clonedParts].Anchored and not clonedParts[#clonedParts].CanCollide)
+    local afterFirst = #task.delayed
+    rally.Value = 6; rally.Changed:Fire(6)
+    rally.Value = 7; rally.Changed:Fire(7)
+    assert(#task.delayed == afterFirst, "refreshes while busy coalesce")
+    first.Stopped:Fire()
+    assert(first.destroyed and #tracks == 2 and #task.delayed == afterFirst + 9, "one follow-up per burst")
+    task.delayed[afterFirst + 1]()
+    assert(tracks[2].stopped and tracks[2].destroyed, "watchdog stops stalled track")
+    ownHumanoid.MoveDirection = vector(0, 0, 0)
+    rally.Value = 8; rally.Changed:Fire(8)
+    assert(tracks[3].played and fxRoot.AssemblyLinearVelocity.Z == 50 and fxRoot.AssemblyLinearVelocity.Y == -4, "stationary dodge moves backwards")
+    player.CharacterAdded:Fire(fxCharacter)
+    assert(tracks[3].stopped and tracks[3].destroyed and afterimage.destroyed, "respawn cleans up")
+    rally.Name = "OldRally"
+    statuses.ChildRemoved:Fire(rally)
+    rally.Value = 9; rally.Changed:Fire(9)
+    assert(#tracks == 3, "removed status disconnects")
+    local newRally = statuses:Add(node("RallyMana", "IntValue"))
+    assert(#tracks == 4, "a newly added RallyMana triggers")
+    tracks[4].Stopped:Fire()
+    statuses.Name = "OldStatuses"
+    player.ChildRemoved:Fire(statuses)
+    newRally.Value = 1; newRally.Changed:Fire(1)
+    assert(#tracks == 4, "removed folder disconnects")
+    local replacement = player:Add(node("Statuses", "Folder"))
+    local replacementRally = replacement:Add(node("RallyMana", "NumberValue"))
+    assert(#tracks == 5, "replacement folder and status reconnect")
+    tracks[5].Stopped:Fire()
+    toggle(false)
+    replacementRally.Value = 2; replacementRally.Changed:Fire(2)
+    assert(#tracks == 5, "disabled toggle disconnects")
+    replacement.Name = "FormerStatuses"
+    statuses.Name = "Statuses"
+    newRally.Name = "FormerRally"
+    toggle(true)
+    ownHumanoid.MoveDirection = vector(1, 0, 0)
+    animator.ClassName = "MissingAnimator"
+    fxRoot.AssemblyLinearVelocity = vector(1, -4, 2)
+    local finalRally = statuses:Add(node("RallyMana", "IntValue"))
+    assert(fxRoot.AssemblyLinearVelocity.X == 1 and statusLabel.text == "Kai Dodges: Kai GuyOld animation unavailable")
+    animator.ClassName = "Animator"
+    local loadAnimation = animator.LoadAnimation
+    function animator:LoadAnimation() error("asset load failure") end
+    finalRally.Value = 1; finalRally.Changed:Fire(1)
+    assert(fxRoot.AssemblyLinearVelocity.X == 1 and statusLabel.text == "Kai Dodges: Kai GuyOld animation unavailable")
+    animator.LoadAnimation = loadAnimation
+    finalRally.Value = 2; finalRally.Changed:Fire(2)
+    assert(fxRoot.AssemblyLinearVelocity.X == 50 and tracks[#tracks].played, "later status refresh retries")
+    tracks[#tracks].Length = 0; tracks[#tracks].Stopped:Fire()
+    assert(statusLabel.text == "Kai Dodges: animation not loaded | check rig or asset access")
+    toggle(false)
 end
-local oldRally = statuses:Add(node("RallyMana", "IntValue"))
-oldRally.Value = 3
-fxRoot.CFrame = {LookVector = vector(0, 0, -1), RightVector = vector(1, 0, 0)}
-fxRoot.AssemblyLinearVelocity = vector(3, -4, 2)
-ownHumanoid.MoveDirection = vector(1, 0, 0)
-ownHumanoid.RigType = Enum.HumanoidRigType.R6
-local r6Joint = fxTorso:Add(node("RootJoint", "Motor6D"))
-local initialC0 = CFrame.Angles(0, 0, 0)
-r6Joint.C0 = initialC0
-local previewDodge = controls["Test Kai Dodge Animation"].config.Callback
-local beforeDisabledPreview = #playedTracks
-previewDodge()
-assert(#playedTracks == beforeDisabledPreview and weskerLabel.text == "Kai Dodges: enable the toggle before testing")
-local trailStart = #task.delayed
-weskerButton(true)
-assert(weskerLabel.text == "Kai Dodges: enabled | awaiting combat trigger")
-local parry = node("Parry", "UnreliableRemoteEvent")
-parry.OnClientEvent = event()
-remotes:Add(parry)
-local secondRally = statuses:Add(node("RallyMana", "IntValue"))
-oldRally.Value = 5
-oldRally.Changed:Fire(5)
-parry.OnClientEvent:Fire(nil, 1, false, fxCharacter)
-parry.OnClientEvent:Fire(nil, 2, false, node("OtherCharacter", "Model"))
-parry.OnClientEvent:Fire(nil, 2, false, nil)
-assert(#task.delayed == trailStart, "statuses and foreign or non-kind-2 parries cannot trigger")
-oldRally.Name, secondRally.Name = "OldRally", "OtherRally"
-assert(not player:FindFirstChild("SkillTree") and not statuses:FindFirstChild("RallyMana"), "test must not supply Rally")
--- Preview works without a parry and does not move the player or flash.
-local previousVelocity = fxRoot.AssemblyLinearVelocity
-local previewCreated = #createdInstances
-fxRoot.Anchored = true
-previewDodge()
-local previewTrack = playedTracks[#playedTracks]
-assert(previewTrack.played and previewTrack.Priority == Enum.AnimationPriority.Action4 and weskerLabel.text == "Kai Dodges: test animation requested | no movement")
-assert(fxRoot.AssemblyLinearVelocity == previousVelocity and #createdInstances == previewCreated + 1, "preview must not move or create visual effects")
-previewDodge()
-assert(playedTracks[#playedTracks] == previewTrack, "busy preview does not queue")
-previewTrack.Stopped:Fire()
-fxRoot.Anchored = false
-trailStart = #task.delayed
-local createdBeforeDodge = #createdInstances
-parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-local firstTrack = playedTracks[#playedTracks]
-assert(firstTrack.played and firstTrack.speed == 1.6 and firstTrack.Priority == Enum.AnimationPriority.Action4)
-assert(firstTrack.AnimationId == "rbxassetid://8796287850" or firstTrack.AnimationId == "rbxassetid://8796290290", "must use Kai GuyOld dodge assets")
-assert(r6Joint.C0 == initialC0, "must not modify Motor6D poses")
-local weskerFlash = createdInstances[createdBeforeDodge + 2]
-assert(weskerFlash.Name == "KimpilKaiDodgeFlash" and weskerFlash.Parent == lighting)
-controls["Kai Dodge Flash"].config.Callback(false)
-assert(weskerFlash.destroyed, "disabling flashes removes active flash")
-controls["Kai Dodge Flash"].config.Callback(true)
-assert(fxRoot.AssemblyLinearVelocity.X == 50 and fxRoot.AssemblyLinearVelocity.Y == -4 and fxRoot.AssemblyLinearVelocity.Z == 0)
-assert(#task.delayed == trailStart + 10, "watchdog, flash, and eight trail frames")
-task.delayed[trailStart + 3]()
-local weskerFolder = createdInstances[#createdInstances]
-assert(weskerFolder.Name == "KimpilKaiDodgeAfterimage" and weskerFolder.Parent == workspace.CurrentCamera)
-assert(clonedParts[#clonedParts].Anchored and not clonedParts[#clonedParts].CanCollide)
-local delayedCount = #task.delayed
-oldRally.Value = 9
-oldRally.Changed:Fire(9)
-parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == delayedCount, "parries while animating should be coalesced")
-firstTrack.Stopped:Fire()
-assert(firstTrack.destroyed and #task.delayed == delayedCount + 9, "completion starts one queued animation")
-local secondTrack = playedTracks[#playedTracks]
-task.delayed[delayedCount + 1]()
-assert(secondTrack.stopped and secondTrack.destroyed, "watchdog stops stalled animation")
-controls["Kai Dodge Flash"].config.Callback(false)
-ownHumanoid.RigType = Enum.HumanoidRigType.R15
-ownHumanoid.MoveDirection = vector(0, 0, 0)
-parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-local r15Track = playedTracks[#playedTracks]
-assert(r15Track.played and fxRoot.AssemblyLinearVelocity.Z == 50 and fxRoot.AssemblyLinearVelocity.Y == -4, "R15 requests the same asset and backward fallback")
-player.CharacterAdded:Fire(fxCharacter)
-assert(r15Track.stopped and r15Track.destroyed and weskerFolder.destroyed, "respawn cleans up active animation and effects")
-local afterRespawn = #task.delayed
-oldRally.Value = 10
-oldRally.Changed:Fire(10)
-assert(#task.delayed == afterRespawn, "Rally changes never trigger")
-parry.Name = "OldParry"
-remotes.ChildRemoved:Fire(parry)
-parry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == afterRespawn, "removed parry event must be disconnected")
-local newParry = node("Parry", "RemoteEvent")
-newParry.OnClientEvent = event()
-remotes:Add(newParry)
-newParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == afterRespawn + 9, "replacement regular RemoteEvent must reconnect")
-task.delayed[afterRespawn + 1]()
 remotes.Name = "OldRemotes"
 storage.ChildRemoved:Fire(remotes)
-local afterFolder = #task.delayed
-newParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == afterFolder, "removed remote folder must disconnect")
 local replacementRemotes = storage:Add(node("Remotes", "Folder"))
-local replacementParry = node("Parry", "UnreliableRemoteEvent")
-replacementParry.OnClientEvent = event()
-replacementRemotes:Add(replacementParry)
-replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == afterFolder + 9, "new remote folder must reconnect")
-weskerButton(false)
-local afterOff = #task.delayed
-replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(#task.delayed == afterOff, "disabled helper must disconnect parry listener")
--- Keep the shared templates folder for the appearance tests below.
-local templateMobs = storage:Add(node("Mobs", "Folder"))
-assert(not controls["Kai Thief Slash Prediction (experimental)"], "Thief predictor must be removed")
-do
-    local helper = storage:Add(node("MobHelper", "ModuleScript"))
-    local parryAnimation = helper:Add(node("Parry", "Animation"))
-    parryAnimation.AnimationId = "rbxassetid://123"
-    local animation = node("copy", "Animation")
-    animation.AnimationId = parryAnimation.AnimationId
-    local incomingTrack = {Animation = animation}
-    local warning = node("AttackWarning", "RemoteEvent")
-    warning.OnClientEvent = event()
-    replacementRemotes:Add(warning)
-    weskerButton(true)
-    local start = #playedTracks
-    runService.Heartbeat:Fire(1)
-    assert(#playedTracks == start, "no trigger means no animation")
-    local other = node("other", "Animation")
-    other.AnimationId = "rbxassetid://999"
-    ownAnimator.AnimationPlayed:Fire({Animation = other})
-    assert(#playedTracks == start, "unrelated animations cannot trigger")
-    mockClock += 1
-    ownAnimator.AnimationPlayed:Fire(incomingTrack)
-    assert(#playedTracks == start + 1, "known parry animation triggers")
-    replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-    playedTracks[#playedTracks].Stopped:Fire()
-    assert(#playedTracks == start + 1, "remote and animation for one parry deduplicate")
-    mockClock += 1
-    replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-    ownAnimator.AnimationPlayed:Fire(incomingTrack)
-    playedTracks[#playedTracks].Stopped:Fire()
-    assert(#playedTracks == start + 2, "deduplicate in either order")
-    mockClock += 1
-    local tool = fxCharacter:Add(node("TestTool", "Tool"))
-    local toolParry = tool:Add(node("Parry", "Animation"))
-    toolParry.AnimationId = "rbxassetid://456"
-    ownAnimator.AnimationPlayed:Fire({Animation = toolParry})
-    assert(#playedTracks == start + 3, "equipped tool parry is a fallback trigger")
-    playedTracks[#playedTracks].Stopped:Fire()
-    local before = #task.delayed
-    warning.OnClientEvent:Fire(vector(100, 0, 0), 5, 1)
-    warning.OnClientEvent:Fire("bad", 5, 1)
-    assert(#task.delayed == before, "distant and malformed warnings ignored")
-    fxRoot.Position = vector(0, 0, 0)
-    warning.OnClientEvent:Fire(vector(0, 0, 0), 5, 1)
-    assert(#task.delayed == before + 1, "nearby warning schedules a trigger")
-    task.delayed[before + 1]()
-    assert(#playedTracks == start + 4, "warning triggers once inside its area")
-    playedTracks[#playedTracks].Stopped:Fire()
-    before = #task.delayed
-    warning.OnClientEvent:Fire(vector(0, 0, 0), 5, 1)
-    fxRoot.Position = vector(20, 0, 0)
-    task.delayed[before + 1]()
-    assert(#playedTracks == start + 4, "moving out cancels the warning")
-    fxRoot.Position = vector(0, 0, 0)
-    before = #task.delayed
-    warning.OnClientEvent:Fire(vector(0, 0, 0), 5, 1)
-    player.CharacterAdded:Fire(fxCharacter)
-    task.delayed[before + 1]()
-    assert(#playedTracks == start + 4, "respawn cancels old warning")
-    before = #task.delayed
-    warning.OnClientEvent:Fire(vector(0, 0, 0), 5, 1)
-    warning.Name = "OldWarning"
-    replacementRemotes.ChildRemoved:Fire(warning)
-    task.delayed[before + 1]()
-    assert(#playedTracks == start + 4, "removed warning remote cancels its pending trigger")
-    warning = node("AttackWarning", "RemoteEvent")
-    warning.OnClientEvent = event()
-    replacementRemotes:Add(warning)
-    before = #task.delayed
-    warning.OnClientEvent:Fire(vector(0, 0, 0), 5, 1)
-    assert(#task.delayed == before + 1, "replacement warning remote reconnects")
-    weskerButton(false)
-    task.delayed[before + 1]()
-    ownAnimator.AnimationPlayed:Fire(incomingTrack)
-    assert(#playedTracks == start + 4, "disable cancels warnings and animation listener")
-end
--- Missing Animator and load errors should not apply movement or leave the
--- helper stuck; a later trigger can retry after the problem is resolved.
-ownHumanoid.MoveDirection = vector(1, 0, 0)
-weskerButton(true)
-ownAnimator.ClassName = "MissingAnimator"
-fxRoot.AssemblyLinearVelocity = vector(1, -4, 2)
-mockClock += 1
-replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(fxRoot.AssemblyLinearVelocity.X == 1 and weskerLabel.text == "Kai Dodges: Kai GuyOld animation unavailable")
-ownAnimator.ClassName = "Animator"
-local loadAnimation = ownAnimator.LoadAnimation
-function ownAnimator:LoadAnimation() error("asset load failure") end
-mockClock += 1
-replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(fxRoot.AssemblyLinearVelocity.X == 1 and weskerLabel.text == "Kai Dodges: Kai GuyOld animation unavailable")
-ownAnimator.LoadAnimation = loadAnimation
-mockClock += 1
-replacementParry.OnClientEvent:Fire(nil, 2, false, fxCharacter)
-assert(fxRoot.AssemblyLinearVelocity.X == 50 and playedTracks[#playedTracks].played, "next trigger can retry")
-playedTracks[#playedTracks].Length = 0
-playedTracks[#playedTracks].Stopped:Fire()
-assert(weskerLabel.text == "Kai Dodges: animation not loaded | check rig or asset access")
-weskerButton(false)
 -- Reversible local appearance: unavailable templates, R15, sanitization,
 -- late descendants, respawn and original transparency restoration.
 local kaiToggle = controls["Kai Guy Appearance (Local, R6)"].config.Callback
